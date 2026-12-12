@@ -1,0 +1,667 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<title>Super Admin</title>
+<link rel="icon" type="image/x-icon" href="favicon.ico">
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.js"></script>
+<style>
+:root{
+  --pri:#3ea6ff; --pri-txt:#06223a;
+  --fundo:#f1f4f9; --card:#ffffff; --borda:#dde3ee; --texto:#1b2433; --suave:#64708a;
+  --ok:#15803d; --erro:#b91c1c; --aviso:#b45309; --escuro:#0b1220;
+}
+*{box-sizing:border-box}
+html,body{margin:0;padding:0}
+body{font-family:system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif;background:var(--fundo);color:var(--texto);font-size:15px;line-height:1.45}
+[hidden]{display:none!important}
+button{font:inherit;cursor:pointer}
+input,textarea,select{font:inherit;color:inherit}
+
+/* ---------- login / negado ---------- */
+.tela-centro{min-height:100vh;display:flex;align-items:center;justify-content:center;padding:20px;background:var(--escuro) url('login-fundo-rdo.jpg') center/cover no-repeat}
+.caixa{width:100%;max-width:380px;background:rgb(10,17,32);border:1px solid rgba(255,255,255,.14);border-radius:18px;padding:30px 26px;box-shadow:0 20px 60px rgba(0,0,0,.6);color:#fff}
+.caixa h1{font-size:20px;margin:0 0 4px;text-align:center}
+.caixa .sub{margin:0 0 22px;text-align:center;color:#9ca3af;font-size:12.5px;letter-spacing:.5px;font-weight:600}
+.caixa .logo-marca{display:block;margin:0 auto 14px;max-height:60px;max-width:200px;object-fit:contain}
+.caixa label{display:block;font-size:12.5px;font-weight:600;color:#cfe3f5;margin:0 0 6px}
+.caixa input{width:100%;padding:11px 13px;border:1.5px solid rgba(255,255,255,.18);border-radius:10px;font-size:15px;margin-bottom:14px;outline:none;background:rgba(20,28,46,.8);color:#fff}
+.caixa input:focus{border-color:var(--pri)}
+.caixa .msg-erro{color:#f87171;font-size:12.5px;text-align:center;min-height:18px;margin-top:8px}
+.caixa .links{margin-top:16px;text-align:center;font-size:13px}
+.caixa .links a,.caixa .links button{color:var(--pri);background:none;border:none;font-weight:600;text-decoration:none;padding:4px 6px}
+
+/* ---------- botões ---------- */
+.btn{border:1px solid transparent;border-radius:10px;padding:9px 14px;font-weight:700;background:var(--pri);color:var(--pri-txt)}
+.btn:hover{filter:brightness(.95)}
+.btn:disabled{opacity:.55;cursor:not-allowed}
+.btn.largo{width:100%;padding:12px}
+.btn.sec{background:#fff;color:var(--texto);border-color:var(--borda)}
+.btn.perigo{background:#fff;color:var(--erro);border-color:#f3c0c0}
+.btn.pequeno{padding:6px 10px;font-size:13px;border-radius:8px}
+
+/* ---------- cabeçalho do painel ---------- */
+.topo{background:var(--escuro);color:#fff;display:flex;align-items:center;gap:12px;padding:10px 18px;flex-wrap:wrap}
+.topo .marca{display:flex;align-items:center;gap:10px;font-weight:800;font-size:17px}
+.topo .marca img{max-height:34px;max-width:120px;object-fit:contain;background:#fff;border-radius:6px;padding:2px}
+.topo .selo{background:var(--pri);color:var(--pri-txt);border-radius:999px;font-size:11px;font-weight:800;padding:3px 9px;letter-spacing:.4px}
+.topo .espaco{flex:1}
+.topo .usuario{font-size:12.5px;color:#b6c2d6}
+.topo .btn.sec{background:transparent;color:#fff;border-color:rgba(255,255,255,.3)}
+
+.faixa-contexto{position:sticky;top:0;z-index:50;display:flex;align-items:center;gap:12px;flex-wrap:wrap;padding:10px 18px;font-weight:700}
+.faixa-contexto .espaco{flex:1}
+.faixa-contexto .btn{background:rgba(255,255,255,.92);color:#111}
+
+.abas{display:flex;gap:4px;padding:12px 18px 0;border-bottom:1px solid var(--borda);background:#fff;overflow-x:auto}
+.aba{border:none;background:none;padding:10px 16px;font-weight:700;color:var(--suave);border-bottom:3px solid transparent;white-space:nowrap}
+.aba.ativa{color:var(--texto);border-bottom-color:var(--pri)}
+main{max-width:1100px;margin:0 auto;padding:20px 18px 60px}
+
+.card{background:var(--card);border:1px solid var(--borda);border-radius:14px;padding:18px;margin-bottom:16px}
+.card h2{margin:0 0 4px;font-size:18px}
+.card p.desc{margin:0 0 16px;color:var(--suave);font-size:13.5px}
+.grade{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:14px}
+.campo{display:flex;flex-direction:column;gap:5px;margin-bottom:12px}
+.campo label{font-size:13px;font-weight:700}
+.campo input[type=text],.campo input[type=number],.campo textarea{padding:9px 11px;border:1.5px solid var(--borda);border-radius:9px;background:#fff;width:100%}
+.campo input:focus,.campo textarea:focus{outline:none;border-color:var(--pri)}
+.campo .ajuda{font-size:12px;color:var(--suave)}
+.cor-linha{display:flex;gap:8px;align-items:center}
+.cor-linha input[type=color]{width:46px;height:40px;padding:2px;border:1.5px solid var(--borda);border-radius:9px;background:#fff}
+.cor-linha input[type=text]{flex:1;max-width:130px;font-family:ui-monospace,Menlo,monospace}
+.logo-area{display:flex;align-items:center;gap:14px;flex-wrap:wrap}
+.logo-prev{width:120px;height:80px;border:1.5px dashed var(--borda);border-radius:10px;display:flex;align-items:center;justify-content:center;background:#fafbfd;overflow:hidden}
+.logo-prev img{max-width:100%;max-height:100%;object-fit:contain}
+.logo-prev span{font-size:12px;color:var(--suave);text-align:center;padding:4px}
+
+/* ---------- empresas ---------- */
+.barra-acoes{display:flex;align-items:center;gap:10px;margin-bottom:14px;flex-wrap:wrap}
+.barra-acoes .espaco{flex:1}
+.tabela-wrap{overflow-x:auto;background:#fff;border:1px solid var(--borda);border-radius:14px}
+table{width:100%;border-collapse:collapse;min-width:720px}
+th,td{padding:11px 12px;text-align:left;border-bottom:1px solid var(--borda);vertical-align:middle}
+th{font-size:12px;text-transform:uppercase;letter-spacing:.4px;color:var(--suave);background:#f8fafd}
+tr:last-child td{border-bottom:none}
+.emp-nome{display:flex;align-items:center;gap:10px;font-weight:700}
+.emp-nome img{width:42px;height:32px;object-fit:contain;border:1px solid var(--borda);border-radius:6px;background:#fff}
+.emp-nome .sem-logo{width:42px;height:32px;border:1px dashed var(--borda);border-radius:6px;display:flex;align-items:center;justify-content:center;font-size:10px;color:var(--suave)}
+.pill{display:inline-block;border-radius:999px;font-size:12px;font-weight:800;padding:3px 10px}
+.pill.ok{background:#dcfce7;color:var(--ok)} .pill.off{background:#fee2e2;color:var(--erro)} .pill.aviso{background:#fef3c7;color:var(--aviso)}
+.uso{font-size:13px;white-space:nowrap}
+.uso .barra{height:6px;border-radius:99px;background:#e6ebf4;margin-top:4px;overflow:hidden;min-width:90px}
+.uso .barra i{display:block;height:100%;background:var(--pri)}
+.uso.estourou .barra i{background:var(--erro)}
+.acoes-linha{display:flex;gap:6px;flex-wrap:wrap}
+.vazio{padding:30px;text-align:center;color:var(--suave)}
+
+/* ---------- modal ---------- */
+.modal-fundo{position:fixed;inset:0;background:rgba(8,13,25,.6);display:flex;align-items:flex-start;justify-content:center;padding:24px 14px;overflow-y:auto;z-index:100}
+.modal{background:#fff;border-radius:16px;width:100%;max-width:560px;padding:22px;box-shadow:0 30px 80px rgba(0,0,0,.35)}
+.modal h2{margin:0 0 14px;font-size:19px}
+.modal .rodape{display:flex;gap:10px;justify-content:flex-end;margin-top:8px;flex-wrap:wrap}
+.linha-duas{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+@media(max-width:520px){.linha-duas{grid-template-columns:1fr}}
+
+/* ---------- prévia do cabeçalho do PDF ---------- */
+.pdf-prev{border:1px solid var(--borda);border-radius:10px;overflow:hidden;background:#fff}
+.pdf-prev .cab{display:flex;align-items:center;gap:14px;padding:12px 14px}
+.pdf-prev .cab img{max-height:46px;max-width:140px;object-fit:contain}
+.pdf-prev .cab .txt{flex:1;white-space:pre-line;font-size:12.5px}
+.pdf-prev .cab .tit{font-weight:800;font-size:15px}
+.pdf-prev .faixa{height:6px}
+.amostra{display:inline-block;width:26px;height:26px;border-radius:7px;border:1px solid rgba(0,0,0,.15);vertical-align:middle;margin-right:6px}
+.aviso-caixa{background:#fffbeb;border:1px solid #fde68a;color:#78350f;border-radius:10px;padding:11px 13px;font-size:13.5px;margin-bottom:14px}
+
+#toast{position:fixed;left:50%;bottom:22px;transform:translateX(-50%);background:#111827;color:#fff;padding:11px 18px;border-radius:10px;font-size:14px;z-index:200;max-width:90vw;box-shadow:0 10px 30px rgba(0,0,0,.35)}
+#toast.erro{background:#991b1b} #toast.ok{background:#166534}
+</style>
+</head>
+<body>
+
+<!-- ============ CARREGANDO ============ -->
+<div id="v-carregando" class="tela-centro"><div class="caixa"><h1 id="car-nome">Carregando…</h1><p class="sub">AGUARDE</p></div></div>
+
+<!-- ============ LOGIN ============ -->
+<div id="v-login" class="tela-centro" hidden>
+  <div class="caixa">
+    <img id="login-logo" class="logo-marca" alt="" hidden>
+    <h1 id="login-nome">Super Admin</h1>
+    <p class="sub">PAINEL DO SUPER ADMIN</p>
+    <form id="form-login" autocomplete="on">
+      <label for="login-email">E-mail</label>
+      <input type="email" id="login-email" autocomplete="username" autocapitalize="off" spellcheck="false" required>
+      <label for="login-senha">Senha</label>
+      <input type="password" id="login-senha" autocomplete="current-password" required>
+      <button class="btn largo" id="login-btn" type="submit">Entrar</button>
+      <div class="msg-erro" id="login-erro" role="alert"></div>
+    </form>
+    <div class="links"><a href="index.html?app=1">Ir para o sistema normal (RDO)</a></div>
+  </div>
+</div>
+
+<!-- ============ SEM PERMISSÃO / ERRO ============ -->
+<div id="v-negado" class="tela-centro" hidden>
+  <div class="caixa">
+    <h1 id="negado-titulo">Sem permissão</h1>
+    <p class="sub" id="negado-msg" style="letter-spacing:0;font-weight:400;line-height:1.5"></p>
+    <div class="links">
+      <a href="index.html?app=1" id="negado-sistema">Ir para o sistema normal (RDO)</a><br>
+      <button type="button" data-acao="sair">Sair desta conta</button>
+    </div>
+  </div>
+</div>
+
+<!-- ============ PAINEL ============ -->
+<div id="v-painel" hidden>
+  <div id="faixa-contexto" class="faixa-contexto" hidden></div>
+  <header class="topo">
+    <div class="marca"><img id="topo-logo" alt="" hidden><span id="topo-nome">Super Admin</span></div>
+    <span class="selo">SUPER ADMIN</span>
+    <span class="espaco"></span>
+    <span class="usuario" id="topo-usuario"></span>
+    <a class="btn sec pequeno" href="index.html?app=1" style="text-decoration:none">Abrir sistema (RDO)</a>
+    <button class="btn sec pequeno" data-acao="sair" type="button">Sair</button>
+  </header>
+
+  <!-- Painel geral -->
+  <div id="area-painel">
+    <nav class="abas">
+      <button class="aba ativa" data-acao="aba" data-aba="empresas" type="button">Empresas</button>
+      <button class="aba" data-acao="aba" data-aba="marca" type="button">Minha Marca</button>
+    </nav>
+    <main>
+      <section id="aba-empresas">
+        <div class="barra-acoes">
+          <h2 style="margin:0;font-size:19px">Empresas contratantes</h2>
+          <span class="espaco"></span>
+          <button class="btn" data-acao="nova-empresa" type="button">+ Nova empresa</button>
+        </div>
+        <div class="tabela-wrap">
+          <table>
+            <thead><tr><th>Empresa</th><th>Encarregados</th><th>Admins</th><th>Status</th><th>Ações</th></tr></thead>
+            <tbody id="lista-empresas"><tr><td colspan="5" class="vazio">Carregando…</td></tr></tbody>
+          </table>
+        </div>
+        <p style="color:var(--suave);font-size:12.5px;margin-top:10px">O limite conta só <b>encarregados ativos</b>. Admins não entram na conta.</p>
+      </section>
+
+      <section id="aba-marca" hidden>
+        <div class="card">
+          <h2>Minha Marca (Super Admin)</h2>
+          <p class="desc">Nome, cor e logo da plataforma. Aparecem na tela de login e neste painel.</p>
+          <div class="grade">
+            <div>
+              <div class="campo"><label for="marca-nome">Nome da plataforma</label>
+                <input type="text" id="marca-nome" maxlength="60"></div>
+              <div class="campo"><label>Cor principal</label>
+                <div class="cor-linha"><input type="color" id="marca-cor-sel"><input type="text" id="marca-cor" maxlength="7" placeholder="#3ea6ff"></div>
+                <span class="ajuda">Formato #RRGGBB.</span></div>
+            </div>
+            <div class="campo"><label>Logo</label>
+              <div class="logo-area">
+                <div class="logo-prev" id="marca-logo-prev"><span>Sem logo</span></div>
+                <div>
+                  <input type="file" id="marca-logo-arq" accept="image/png,image/jpeg,image/webp">
+                  <div class="ajuda" id="marca-logo-info">PNG, JPG ou WebP. A imagem é reduzida e comprimida antes do envio.</div>
+                  <button class="btn sec pequeno" type="button" data-acao="marca-sem-logo" style="margin-top:6px">Remover logo</button>
+                </div>
+              </div>
+            </div>
+          </div>
+          <button class="btn" id="marca-salvar" data-acao="salvar-marca" type="button">Salvar marca</button>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <!-- Contexto de uma empresa -->
+  <div id="area-contexto" hidden><main id="contexto-corpo"></main></div>
+</div>
+
+<!-- ============ MODAL EMPRESA ============ -->
+<div id="modal-empresa" class="modal-fundo" hidden>
+  <div class="modal" role="dialog" aria-modal="true" aria-labelledby="me-titulo">
+    <h2 id="me-titulo">Nova empresa</h2>
+    <div class="campo"><label for="me-nome">Nome da empresa</label><input type="text" id="me-nome" maxlength="80"></div>
+    <div class="linha-duas">
+      <div class="campo"><label for="me-limite">Limite de encarregados</label><input type="number" id="me-limite" min="0" max="100000" step="1" value="5"></div>
+      <div class="campo"><label>Status</label>
+        <label style="font-weight:600"><input type="checkbox" id="me-ativo" checked> Empresa ativa</label>
+        <span class="ajuda">Desmarcar bloqueia a empresa.</span></div>
+    </div>
+    <div class="linha-duas">
+      <div class="campo"><label>Cor primária</label>
+        <div class="cor-linha"><input type="color" id="me-cor1-sel"><input type="text" id="me-cor1" maxlength="7"></div></div>
+      <div class="campo"><label>Cor secundária</label>
+        <div class="cor-linha"><input type="color" id="me-cor2-sel"><input type="text" id="me-cor2" maxlength="7"></div></div>
+    </div>
+    <div class="campo"><label for="me-cab">Texto do cabeçalho do PDF</label>
+      <textarea id="me-cab" rows="3" maxlength="500" placeholder="Ex.: Razão social, CNPJ, endereço, telefone…"></textarea></div>
+    <div class="campo"><label>Logo da empresa</label>
+      <div class="logo-area">
+        <div class="logo-prev" id="me-logo-prev"><span>Sem logo</span></div>
+        <div>
+          <input type="file" id="me-logo-arq" accept="image/png,image/jpeg,image/webp">
+          <div class="ajuda" id="me-logo-info">PNG, JPG ou WebP. Reduzida e comprimida antes do envio.</div>
+          <button class="btn sec pequeno" type="button" data-acao="me-sem-logo" style="margin-top:6px">Remover logo</button>
+        </div>
+      </div>
+    </div>
+    <div class="rodape">
+      <button class="btn sec" type="button" data-acao="fechar-modal">Cancelar</button>
+      <button class="btn" id="me-salvar" type="button" data-acao="salvar-empresa">Salvar</button>
+    </div>
+  </div>
+</div>
+
+<div id="toast" hidden></div>
+
+<script>
+'use strict';
+// ════════════════════════════════════════════════════════════════════════
+// CONFIGURAÇÃO — mesmo projeto Supabase do RDO (chave "anon" é pública por
+// natureza; quem protege os dados é o RLS). NUNCA colocar service_role aqui.
+// ════════════════════════════════════════════════════════════════════════
+const SUPABASE_URL='https://mrarlmpqmepvijikamzk.supabase.co';
+const SUPABASE_ANON_KEY='eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Im1yYXJsbXBxbWVwdmlqaWthbXprIiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODQ2NzExNDgsImV4cCI6MjEwMDI0NzE0OH0.mxat602nOGn1QqoiHKJ6MIDrdvQmMr-cFWWZbW6XKRs';
+const BUCKET='plataforma-logos';
+const PREFIXO_LOGO=SUPABASE_URL+'/storage/v1/object/public/'+BUCKET+'/';
+const CHAVE_CONTEXTO='sa-contexto-empresa';
+
+if(!window.supabase||!window.supabase.createClient){
+  document.body.innerHTML='<p style="padding:24px;font-family:sans-serif">Não foi possível carregar a biblioteca do Supabase. Confira a internet e recarregue a página.</p>';
+  throw new Error('supabase-js ausente');
+}
+// Mesma storageKey do RDO: quem já está logado no RDO já está logado aqui.
+const sb=window.supabase.createClient(SUPABASE_URL,SUPABASE_ANON_KEY,{auth:{persistSession:true,autoRefreshToken:true,detectSessionInUrl:false,storageKey:'rdo-master-energy-auth',storage:window.localStorage}});
+
+const estado={config:null,empresas:[],perfis:[],usuario:null,logoMarca:undefined,logoEmpresa:undefined,editandoId:null};
+
+// ───────────────────────── utilitários ─────────────────────────
+const $=id=>document.getElementById(id);
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const corOk=c=>/^#[0-9a-fA-F]{6}$/.test(String(c||''));
+const logoOk=u=>typeof u==='string'&&u.startsWith(PREFIXO_LOGO);
+function corTexto(hex){ // preto ou branco, conforme o contraste com o fundo
+  if(!corOk(hex)) return '#06223a';
+  const n=parseInt(hex.slice(1),16),r=n>>16&255,g=n>>8&255,b=n&255;
+  return (0.299*r+0.587*g+0.114*b)>150?'#0b1220':'#ffffff';
+}
+let _toastT;
+function toast(msg,tipo){const t=$('toast');t.textContent=msg;t.className=tipo||'';t.hidden=false;clearTimeout(_toastT);_toastT=setTimeout(()=>{t.hidden=true},tipo==='erro'?6000:3000);}
+function mostrar(id){['v-carregando','v-login','v-negado','v-painel'].forEach(v=>{$(v).hidden=(v!==id);});}
+function fmtData(iso){try{return new Date(iso).toLocaleDateString('pt-BR');}catch(e){return '';}}
+function msgErro(e){
+  if(!e) return 'Erro desconhecido.';
+  if(e.code==='23505') return 'Já existe uma empresa com esse nome.';
+  if(e.code==='42501'||/row-level security|permission denied/i.test(e.message||'')) return 'Sem permissão para esta ação.';
+  if(e.code==='42P01'||/does not exist|schema cache/i.test(e.message||'')) return 'A estrutura do banco ainda não foi instalada. Rode o SQL 10_superadmin_estrutura.sql no Supabase.';
+  return e.message||'Erro desconhecido.';
+}
+
+// ───────────────────────── marca da plataforma ─────────────────────────
+function aplicarMarca(){
+  const c=estado.config||{};
+  const nome=(c.nome_plataforma||'Super Admin').trim()||'Super Admin';
+  const cor=corOk(c.cor_primaria)?c.cor_primaria:'#3ea6ff';
+  document.documentElement.style.setProperty('--pri',cor);
+  document.documentElement.style.setProperty('--pri-txt',corTexto(cor));
+  document.title=nome+' — Super Admin';
+  $('car-nome').textContent=nome; $('login-nome').textContent=nome; $('topo-nome').textContent=nome;
+  [['login-logo'],['topo-logo']].forEach(([id])=>{
+    const el=$(id);
+    if(logoOk(c.logo_url)){el.src=c.logo_url;el.hidden=false;el.onerror=()=>{el.hidden=true;};}
+    else{el.hidden=true;el.removeAttribute('src');}
+  });
+}
+async function carregarConfig(){
+  try{
+    const{data,error}=await sb.from('config_plataforma').select('*').eq('id',1).maybeSingle();
+    if(!error&&data) estado.config=data;
+  }catch(e){/* fallback seguro: segue com valores padrão */}
+  aplicarMarca();
+}
+
+// ───────────────────────── sessão e permissão ─────────────────────────
+async function iniciar(){
+  await carregarConfig();
+  let sessao=null;
+  try{sessao=(await sb.auth.getSession()).data.session;}catch(e){}
+  if(!sessao){mostrar('v-login');return;}
+  await verificarPermissao(sessao.user);
+}
+async function verificarPermissao(user){
+  estado.usuario=user;
+  const{data,error}=await sb.from('perfis_plataforma').select('role,ativo').eq('id',user.id).maybeSingle();
+  if(error){
+    $('negado-titulo').textContent='Não foi possível verificar o acesso';
+    $('negado-msg').textContent=msgErro(error);
+    mostrar('v-negado');return;
+  }
+  if(!data||data.role!=='super_admin'||data.ativo!==true){
+    $('negado-titulo').textContent='Sem permissão';
+    $('negado-msg').textContent='Esta conta ('+(user.email||'')+') não é Super Admin. Use o sistema normal ou entre com outra conta.';
+    mostrar('v-negado');return;
+  }
+  $('topo-usuario').textContent=user.email||'';
+  mostrar('v-painel');
+  await carregarDados();
+  const ctx=sessionStorage.getItem(CHAVE_CONTEXTO);
+  if(ctx&&estado.empresas.some(e=>e.id===ctx)) entrarContexto(ctx); else sairContexto();
+}
+$('form-login').addEventListener('submit',async ev=>{
+  ev.preventDefault();
+  const email=$('login-email').value.trim().toLowerCase(),senha=$('login-senha').value;
+  const erro=$('login-erro'),btn=$('login-btn');
+  erro.textContent='';
+  if(!email||!senha){erro.textContent='Preencha e-mail e senha.';return;}
+  btn.disabled=true;btn.textContent='Entrando…';
+  try{
+    const{data,error}=await sb.auth.signInWithPassword({email,password:senha});
+    if(error){erro.textContent=error.message==='Invalid login credentials'?'E-mail ou senha incorretos.':error.message;return;}
+    await verificarPermissao(data.user);
+  }catch(e){erro.textContent='Erro de conexão. Tente de novo.';}
+  finally{btn.disabled=false;btn.textContent='Entrar';}
+});
+async function sair(){
+  try{await sb.auth.signOut();}catch(e){}
+  sessionStorage.removeItem(CHAVE_CONTEXTO);
+  location.reload();
+}
+
+// ───────────────────────── dados ─────────────────────────
+async function carregarDados(){
+  const[e,p]=await Promise.all([
+    sb.from('empresas').select('*').order('created_at',{ascending:true}),
+    sb.from('perfis_plataforma').select('id,role,empresa_id,ativo,created_at')
+  ]);
+  if(e.error) toast(msgErro(e.error),'erro');
+  if(p.error) toast(msgErro(p.error),'erro');
+  estado.empresas=e.data||[];
+  estado.perfis=p.data||[];
+  renderEmpresas();
+  renderMarca();
+}
+function contagens(empresaId){
+  const dela=estado.perfis.filter(x=>x.empresa_id===empresaId);
+  return{
+    enc:dela.filter(x=>x.role==='encarregado'&&x.ativo).length,
+    adm:dela.filter(x=>x.role==='admin'&&x.ativo).length
+  };
+}
+
+// ───────────────────────── abas ─────────────────────────
+function trocarAba(nome){
+  document.querySelectorAll('.aba').forEach(b=>b.classList.toggle('ativa',b.dataset.aba===nome));
+  $('aba-empresas').hidden=(nome!=='empresas');
+  $('aba-marca').hidden=(nome!=='marca');
+}
+
+// ───────────────────────── lista de empresas ─────────────────────────
+function renderEmpresas(){
+  const tb=$('lista-empresas');
+  if(!estado.empresas.length){tb.innerHTML='<tr><td colspan="5" class="vazio">Nenhuma empresa cadastrada. Clique em “+ Nova empresa”.</td></tr>';return;}
+  tb.innerHTML=estado.empresas.map(e=>{
+    const c=contagens(e.id),lim=e.limite_usuarios,pct=lim>0?Math.min(100,Math.round(c.enc/lim*100)):(c.enc>0?100:0),estourou=c.enc>lim;
+    const logo=logoOk(e.logo_url)?`<img src="${esc(e.logo_url)}" alt="">`:'<span class="sem-logo">sem logo</span>';
+    return `<tr>
+      <td><div class="emp-nome">${logo}<div>${esc(e.nome)}<div style="font-weight:400;font-size:12px;color:var(--suave)">criada em ${esc(fmtData(e.created_at))}</div></div></div></td>
+      <td><div class="uso ${estourou?'estourou':''}"><b>${c.enc}</b> / ${lim}${estourou?' ⚠':''}<div class="barra"><i style="width:${pct}%"></i></div></div></td>
+      <td>${c.adm}</td>
+      <td>${e.ativo?'<span class="pill ok">Ativa</span>':'<span class="pill off">Bloqueada</span>'}</td>
+      <td><div class="acoes-linha">
+        <button class="btn pequeno" type="button" data-acao="acessar-empresa" data-id="${esc(e.id)}">Acessar</button>
+        <button class="btn sec pequeno" type="button" data-acao="editar-empresa" data-id="${esc(e.id)}">Editar</button>
+        <button class="btn ${e.ativo?'perigo':'sec'} pequeno" type="button" data-acao="alternar-empresa" data-id="${esc(e.id)}">${e.ativo?'Bloquear':'Ativar'}</button>
+      </div></td></tr>`;
+  }).join('');
+}
+async function alternarEmpresa(id){
+  const e=estado.empresas.find(x=>x.id===id);if(!e)return;
+  const novo=!e.ativo;
+  if(!confirm((novo?'Ativar':'Bloquear')+' a empresa “'+e.nome+'”?'+(novo?'':'\n\nOs usuários dela deixarão de ter acesso quando as tabelas operacionais forem conectadas.')))return;
+  const{error}=await sb.from('empresas').update({ativo:novo}).eq('id',id);
+  if(error){toast(msgErro(error),'erro');return;}
+  toast(novo?'Empresa ativada.':'Empresa bloqueada.','ok');
+  await carregarDados();
+}
+
+// ───────────────────────── logo: compressão no navegador ─────────────────────────
+const TIPOS_OK=['image/png','image/jpeg','image/webp'];
+function carregarImagem(file){
+  return new Promise((res,rej)=>{
+    const url=URL.createObjectURL(file),img=new Image();
+    img.onload=()=>{URL.revokeObjectURL(url);res(img);};
+    img.onerror=()=>{URL.revokeObjectURL(url);rej(new Error('Não foi possível ler essa imagem.'));};
+    img.src=url;
+  });
+}
+const paraBlob=(cv,tipo,q)=>new Promise(r=>cv.toBlob(r,tipo,q));
+async function comprimirLogo(file){
+  if(!TIPOS_OK.includes(file.type)) throw new Error('Use uma imagem PNG, JPG ou WebP.');
+  if(file.size>8*1024*1024) throw new Error('Imagem muito grande (máximo 8 MB).');
+  const img=await carregarImagem(file);
+  const LIMITE=500*1024;
+  for(const maxLado of [512,384,256]){
+    const k=Math.min(1,maxLado/Math.max(img.naturalWidth,img.naturalHeight));
+    const w=Math.max(1,Math.round(img.naturalWidth*k)),h=Math.max(1,Math.round(img.naturalHeight*k));
+    const cv=document.createElement('canvas');cv.width=w;cv.height=h;
+    cv.getContext('2d').drawImage(img,0,0,w,h);
+    for(const q of [0.85,0.7,0.55]){
+      const b=await paraBlob(cv,'image/webp',q);
+      if(b&&b.type==='image/webp'&&b.size<=LIMITE) return b;
+    }
+    const png=await paraBlob(cv,'image/png');
+    if(png&&png.size<=LIMITE) return png;
+  }
+  throw new Error('Não foi possível reduzir a imagem o bastante. Tente uma imagem mais simples.');
+}
+async function enviarLogo(caminhoBase,blob){
+  const ext=blob.type==='image/png'?'png':'webp';
+  const caminho=caminhoBase+'.'+ext;
+  const{error}=await sb.storage.from(BUCKET).upload(caminho,blob,{upsert:true,contentType:blob.type,cacheControl:'3600'});
+  if(error) throw error;
+  return sb.storage.from(BUCKET).getPublicUrl(caminho).data.publicUrl+'?v='+Date.now();
+}
+function kb(b){return Math.round(b.size/1024)+' KB';}
+function mostrarPrevia(idPrev,urlOuNull){
+  const el=$(idPrev);
+  if(urlOuNull){el.innerHTML='';const im=document.createElement('img');im.src=urlOuNull;im.alt='';el.appendChild(im);}
+  else el.innerHTML='<span>Sem logo</span>';
+}
+// Estado de logo: undefined = não mexeu; null = remover; Blob = trocar
+async function escolherArquivoLogo(inputId,infoId,prevId,chave){
+  const f=$(inputId).files[0];if(!f)return;
+  try{
+    $(infoId).textContent='Comprimindo…';
+    const blob=await comprimirLogo(f);
+    estado[chave]=blob;
+    mostrarPrevia(prevId,URL.createObjectURL(blob));
+    $(infoId).textContent='Pronta para enviar ('+kb(blob)+', '+blob.type.replace('image/','').toUpperCase()+').';
+  }catch(e){
+    $(inputId).value='';$(infoId).textContent=e.message;toast(e.message,'erro');
+  }
+}
+$('marca-logo-arq').addEventListener('change',()=>escolherArquivoLogo('marca-logo-arq','marca-logo-info','marca-logo-prev','logoMarca'));
+$('me-logo-arq').addEventListener('change',()=>escolherArquivoLogo('me-logo-arq','me-logo-info','me-logo-prev','logoEmpresa'));
+
+// ───────────────────────── seletores de cor ─────────────────────────
+function ligarCor(idSel,idTxt){
+  const sel=$(idSel),txt=$(idTxt);
+  sel.addEventListener('input',()=>{txt.value=sel.value;});
+  txt.addEventListener('input',()=>{let v=txt.value.trim();if(v&&v[0]!=='#')v='#'+v;if(corOk(v))sel.value=v;});
+}
+ligarCor('marca-cor-sel','marca-cor');ligarCor('me-cor1-sel','me-cor1');ligarCor('me-cor2-sel','me-cor2');
+function lerCor(id,rotulo){
+  let v=$(id).value.trim();if(v&&v[0]!=='#')v='#'+v;
+  if(!corOk(v)) throw new Error(rotulo+' inválida. Use o formato #RRGGBB.');
+  return v.toLowerCase();
+}
+
+// ───────────────────────── Minha Marca ─────────────────────────
+function renderMarca(){
+  const c=estado.config||{};
+  $('marca-nome').value=c.nome_plataforma||'';
+  const cor=corOk(c.cor_primaria)?c.cor_primaria:'#3ea6ff';
+  $('marca-cor').value=cor;$('marca-cor-sel').value=cor;
+  estado.logoMarca=undefined;$('marca-logo-arq').value='';
+  mostrarPrevia('marca-logo-prev',logoOk(c.logo_url)?c.logo_url:null);
+  $('marca-logo-info').textContent='PNG, JPG ou WebP. A imagem é reduzida e comprimida antes do envio.';
+}
+async function salvarMarca(){
+  const btn=$('marca-salvar');
+  try{
+    const nome=$('marca-nome').value.trim();
+    if(!nome) throw new Error('Informe o nome da plataforma.');
+    const cor=lerCor('marca-cor','Cor principal');
+    btn.disabled=true;btn.textContent='Salvando…';
+    let logo=estado.config?.logo_url||null;
+    if(estado.logoMarca instanceof Blob) logo=await enviarLogo('plataforma/logo',estado.logoMarca);
+    else if(estado.logoMarca===null) logo=null;
+    const{data,error}=await sb.from('config_plataforma').upsert({id:1,nome_plataforma:nome,cor_primaria:cor,logo_url:logo}).select().single();
+    if(error) throw error;
+    estado.config=data;aplicarMarca();renderMarca();
+    toast('Marca salva.','ok');
+  }catch(e){toast(msgErro(e),'erro');}
+  finally{btn.disabled=false;btn.textContent='Salvar marca';}
+}
+
+// ───────────────────────── modal de empresa ─────────────────────────
+function abrirModalEmpresa(id){
+  const e=id?estado.empresas.find(x=>x.id===id):null;
+  estado.editandoId=e?e.id:null;estado.logoEmpresa=undefined;
+  $('me-titulo').textContent=e?'Editar empresa':'Nova empresa';
+  $('me-nome').value=e?e.nome:'';
+  $('me-limite').value=e?e.limite_usuarios:5;
+  $('me-ativo').checked=e?!!e.ativo:true;
+  const c1=e?e.cor_primaria:'#1457c8',c2=e?e.cor_secundaria:'#0d8fd8';
+  $('me-cor1').value=c1;$('me-cor1-sel').value=c1;$('me-cor2').value=c2;$('me-cor2-sel').value=c2;
+  $('me-cab').value=e?(e.cabecalho_pdf||''):'';
+  $('me-logo-arq').value='';
+  mostrarPrevia('me-logo-prev',e&&logoOk(e.logo_url)?e.logo_url:null);
+  $('me-logo-info').textContent='PNG, JPG ou WebP. Reduzida e comprimida antes do envio.';
+  $('modal-empresa').hidden=false;$('me-nome').focus();
+}
+function fecharModal(){$('modal-empresa').hidden=true;}
+async function salvarEmpresa(){
+  const btn=$('me-salvar');
+  try{
+    const nome=$('me-nome').value.trim().replace(/\s+/g,' ');
+    if(!nome) throw new Error('Informe o nome da empresa.');
+    const limite=parseInt($('me-limite').value,10);
+    if(!Number.isInteger(limite)||limite<0) throw new Error('Limite de encarregados inválido.');
+    const campos={nome,limite_usuarios:limite,ativo:$('me-ativo').checked,
+      cor_primaria:lerCor('me-cor1','Cor primária'),cor_secundaria:lerCor('me-cor2','Cor secundária'),
+      cabecalho_pdf:$('me-cab').value.trim()||null};
+    btn.disabled=true;btn.textContent='Salvando…';
+    let id=estado.editandoId;
+    if(id){
+      const{error}=await sb.from('empresas').update(campos).eq('id',id);
+      if(error) throw error;
+    }else{
+      const{data,error}=await sb.from('empresas').insert(campos).select().single();
+      if(error) throw error;
+      id=data.id;
+    }
+    if(estado.logoEmpresa instanceof Blob){
+      const url=await enviarLogo('empresas/'+id+'/logo',estado.logoEmpresa);
+      const{error}=await sb.from('empresas').update({logo_url:url}).eq('id',id);
+      if(error) throw error;
+    }else if(estado.logoEmpresa===null){
+      const{error}=await sb.from('empresas').update({logo_url:null}).eq('id',id);
+      if(error) throw error;
+    }
+    fecharModal();toast('Empresa salva.','ok');
+    await carregarDados();
+    if(sessionStorage.getItem(CHAVE_CONTEXTO)===id) entrarContexto(id);
+  }catch(e){toast(msgErro(e),'erro');}
+  finally{btn.disabled=false;btn.textContent='Salvar';}
+}
+
+// ───────────────────────── contexto de empresa ─────────────────────────
+async function entrarContexto(id){
+  const e=estado.empresas.find(x=>x.id===id);
+  if(!e){sairContexto();return;}
+  sessionStorage.setItem(CHAVE_CONTEXTO,id);
+  const faixa=$('faixa-contexto'),c1=corOk(e.cor_primaria)?e.cor_primaria:'#1457c8';
+  faixa.style.background=c1;faixa.style.color=corTexto(c1);
+  faixa.innerHTML='<span>👁 Você está visualizando a empresa: <b>'+esc(e.nome)+'</b>'+(e.ativo?'':' (bloqueada)')+'</span><span class="espaco"></span>'
+    +'<button class="btn pequeno" type="button" data-acao="voltar-painel">← Voltar ao Painel do Super Admin</button>';
+  faixa.hidden=false;
+  $('area-painel').hidden=true;$('area-contexto').hidden=false;
+  renderContexto(e,null);
+  // nomes dos usuários: melhor esforço, a partir da tabela "perfis" já existente
+  const ids=estado.perfis.filter(p=>p.empresa_id===id).map(p=>p.id);
+  if(ids.length){
+    try{
+      const{data}=await sb.from('perfis').select('id,nome').in('id',ids);
+      if(data&&sessionStorage.getItem(CHAVE_CONTEXTO)===id) renderContexto(e,Object.fromEntries(data.map(x=>[x.id,x.nome])));
+    }catch(err){}
+  }
+  window.scrollTo(0,0);
+}
+function sairContexto(){
+  sessionStorage.removeItem(CHAVE_CONTEXTO);
+  $('faixa-contexto').hidden=true;$('area-contexto').hidden=true;$('area-painel').hidden=false;
+}
+function renderContexto(e,nomes){
+  const c=contagens(e.id),usuarios=estado.perfis.filter(p=>p.empresa_id===e.id);
+  const c1=corOk(e.cor_primaria)?e.cor_primaria:'#1457c8',c2=corOk(e.cor_secundaria)?e.cor_secundaria:'#0d8fd8';
+  const logo=logoOk(e.logo_url)?`<img src="${esc(e.logo_url)}" alt="">`:'';
+  const linhas=usuarios.length?usuarios.map(u=>`<tr><td>${esc((nomes&&nomes[u.id])||('usuário '+u.id.slice(0,8)))}</td><td>${u.role==='admin'?'Admin':'Encarregado'}</td><td>${u.ativo?'<span class="pill ok">Ativo</span>':'<span class="pill off">Desativado</span>'}</td></tr>`).join('')
+    :'<tr><td colspan="3" class="vazio">Nenhum usuário vinculado a esta empresa ainda.</td></tr>';
+  $('contexto-corpo').innerHTML=`
+    <div class="aviso-caixa"><b>Etapa atual:</b> este contexto mostra a identidade e os usuários da empresa. Os dados operacionais (RDO, Escala, funcionários, veículos) ainda <b>não estão separados por empresa</b> e serão conectados na próxima etapa.</div>
+    <div class="grade">
+      <div class="card"><h2>${esc(e.nome)}</h2>
+        <p class="desc">Criada em ${esc(fmtData(e.created_at))} · ${e.ativo?'<span class="pill ok">Ativa</span>':'<span class="pill off">Bloqueada</span>'}</p>
+        <p><b>Encarregados ativos:</b> ${c.enc} de ${e.limite_usuarios}${c.enc>e.limite_usuarios?' <span class="pill aviso">acima do limite</span>':''}<br>
+        <b>Admins ativos:</b> ${c.adm}</p>
+        <p><span class="amostra" style="background:${c1}"></span>${c1} &nbsp; <span class="amostra" style="background:${c2}"></span>${c2}</p>
+        <button class="btn sec pequeno" type="button" data-acao="editar-empresa" data-id="${esc(e.id)}">Editar empresa</button></div>
+      <div class="card"><h2>Prévia do cabeçalho do PDF</h2>
+        <p class="desc">Ilustrativa: usa o logo, as cores e o texto cadastrados.</p>
+        <div class="pdf-prev"><div class="cab">${logo}<div class="txt"><div class="tit" style="color:${c1}">${esc(e.nome)}</div>${esc(e.cabecalho_pdf||'(sem texto de cabeçalho cadastrado)')}</div></div>
+        <div class="faixa" style="background:linear-gradient(90deg,${c1},${c2})"></div></div></div>
+    </div>
+    <div class="card"><h2>Usuários da empresa</h2>
+      <p class="desc">Somente leitura. A criação e o desligamento de usuários virão numa etapa seguinte.</p>
+      <div class="tabela-wrap"><table style="min-width:420px"><thead><tr><th>Usuário</th><th>Papel</th><th>Situação</th></tr></thead><tbody>${linhas}</tbody></table></div></div>
+    <div class="card"><h2>Sistema operacional</h2>
+      <p class="desc">O RDO e a Escala ainda mostram os dados de sempre (sem filtro por empresa).</p>
+      <a class="btn sec" href="index.html?app=1" style="text-decoration:none;display:inline-block">Abrir o sistema RDO</a></div>`;
+}
+
+// ───────────────────────── cliques ─────────────────────────
+const ACOES={
+  'aba':b=>trocarAba(b.dataset.aba),
+  'sair':()=>sair(),
+  'nova-empresa':()=>abrirModalEmpresa(null),
+  'editar-empresa':b=>abrirModalEmpresa(b.dataset.id),
+  'alternar-empresa':b=>alternarEmpresa(b.dataset.id),
+  'acessar-empresa':b=>entrarContexto(b.dataset.id),
+  'voltar-painel':()=>sairContexto(),
+  'fechar-modal':()=>fecharModal(),
+  'salvar-empresa':()=>salvarEmpresa(),
+  'salvar-marca':()=>salvarMarca(),
+  'marca-sem-logo':()=>{estado.logoMarca=null;$('marca-logo-arq').value='';mostrarPrevia('marca-logo-prev',null);$('marca-logo-info').textContent='O logo será removido ao salvar.';},
+  'me-sem-logo':()=>{estado.logoEmpresa=null;$('me-logo-arq').value='';mostrarPrevia('me-logo-prev',null);$('me-logo-info').textContent='O logo será removido ao salvar.';}
+};
+document.addEventListener('click',ev=>{
+  const b=ev.target.closest('[data-acao]');
+  if(b&&ACOES[b.dataset.acao]){ev.preventDefault();ACOES[b.dataset.acao](b);}
+});
+document.addEventListener('keydown',ev=>{if(ev.key==='Escape'&&!$('modal-empresa').hidden)fecharModal();});
+
+iniciar().catch(e=>{
+  console.error(e);
+  $('negado-titulo').textContent='Erro ao iniciar';
+  $('negado-msg').textContent=msgErro(e);
+  mostrar('v-negado');
+});
+</script>
+</body>
+</html>
