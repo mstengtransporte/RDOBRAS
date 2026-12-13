@@ -465,7 +465,7 @@ function renderEmpresas(){
 async function alternarEmpresa(id){
   const e=estado.empresas.find(x=>x.id===id);if(!e)return;
   const novo=!e.ativo;
-  if(!confirm((novo?'Ativar':'Bloquear')+' a empresa “'+e.nome+'”?'+(novo?'':'\n\nOs usuários dela deixam de conseguir entrar e de ver os dados (nada é apagado).')))return;
+  if(!confirm((novo?'Ativar':'Bloquear')+' a empresa “'+e.nome+'”?'+(novo?'':'\n\nOs usuários dela continuam podendo fazer login, mas deixam de ver e de gravar qualquer dado (nada é apagado). Para reativar, clique em Ativar.')))return;
   const{error}=await sb.from('empresas').update({ativo:novo}).eq('id',id);
   if(error){toast(msgErro(error),'erro');return;}
   toast(novo?'Empresa ativada.':'Empresa bloqueada.','ok');

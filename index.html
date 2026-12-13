@@ -3038,6 +3038,24 @@ async function verificarSessaoEIniciar(){
   }
 }
 
+
+// Aparelho compartilhado entre empresas (ou super admin trocando de empresa): se a empresa mudou
+// desde o último acesso neste aparelho, apaga SÓ as listas de apoio guardadas localmente
+// (clientes, projetos, nomes, funções, veículos), para nada da empresa anterior aparecer na nova.
+// Rascunhos e RDOs pendentes NÃO são apagados (já ficam separados por dono/usuário).
+async function limparCachesSeOutraEmpresa(sbc){
+  try{
+    const r=await sbc.rpc('minha_empresa_id'); const atual=r&&r.data; if(!atual) return;
+    const antes=localStorage.getItem('rdo-empresa-id-local');
+    if(antes&&antes!==atual){
+      ['rdo-clientes-cache','rdo-obras-modo-cache','projetos-orcados-cache','rdo-names-list','rdo-funcs-list','rdo-vehicles-list',
+       'rdo-ultimo-snapshot-nomes-escala','rdo-ultimo-snapshot-veiculos-escala','rdo-ultimo-snapshot-funcoes-escala','rdo-suspeitos-apagados-admin']
+        .forEach(k=>{ try{localStorage.removeItem(k);}catch(e){} });
+    }
+    localStorage.setItem('rdo-empresa-id-local',atual);
+  }catch(e){}
+}
+
 async function carregarPerfilUsuario(userPreCarregado){
   const supabaseClient=getSupabaseClient();
   try{
@@ -3047,6 +3065,7 @@ async function carregarPerfilUsuario(userPreCarregado){
     if(!user){usuarioAtual=null;return;}
     const{data:perfil}=await supabaseClient.from('perfis').select('*').eq('id',user.id).single();
     usuarioAtual={id:user.id,email:user.email,nome:perfil?.nome||user.email,papel:perfil?.papel||'encarregado',empresa_id:perfil?.empresa_id||null};
+    await limparCachesSeOutraEmpresa(supabaseClient);
   }catch(e){
     console.error('carregarPerfilUsuario error:',e);
     usuarioAtual=null;
