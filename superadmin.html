@@ -416,6 +416,7 @@ function renderEmpresas(){
         <button class="btn pequeno" type="button" data-acao="acessar-empresa" data-id="${esc(e.id)}">Acessar</button>
         <button class="btn sec pequeno" type="button" data-acao="editar-empresa" data-id="${esc(e.id)}">Editar</button>
         <button class="btn ${e.ativo?'perigo':'sec'} pequeno" type="button" data-acao="alternar-empresa" data-id="${esc(e.id)}">${e.ativo?'Bloquear':'Ativar'}</button>
+        <button class="btn perigo pequeno" type="button" data-acao="excluir-empresa" data-id="${esc(e.id)}">Excluir</button>
       </div></td></tr>`;
   }).join('');
 }
@@ -426,6 +427,24 @@ async function alternarEmpresa(id){
   const{error}=await sb.from('empresas').update({ativo:novo}).eq('id',id);
   if(error){toast(msgErro(error),'erro');return;}
   toast(novo?'Empresa ativada.':'Empresa bloqueada.','ok');
+  await carregarDados();
+}
+
+async function excluirEmpresa(id){
+  const e=estado.empresas.find(x=>x.id===id);if(!e)return;
+  const vinc=estado.perfis.filter(p=>p.empresa_id===id).length;
+  if(vinc>0){
+    alert('Não é possível excluir “'+e.nome+'”: ela ainda tem '+vinc+' usuário(s) vinculado(s).\n\nPara impedir o acesso sem apagar nada, use “Bloquear”.');
+    return;
+  }
+  const digitado=prompt('EXCLUIR DEFINITIVAMENTE a empresa “'+e.nome+'”?\nIsso não pode ser desfeito.\n\nPara confirmar, digite o nome exato da empresa:');
+  if(digitado===null) return;
+  if(digitado.trim()!==e.nome){toast('Nome digitado não confere. Nada foi excluído.','erro');return;}
+  const{error}=await sb.from('empresas').delete().eq('id',id);
+  if(error){toast(msgErro(error),'erro');return;}
+  try{await sb.storage.from(BUCKET).remove(['empresas/'+id+'/logo.webp','empresas/'+id+'/logo.png']);}catch(err){}
+  if(sessionStorage.getItem(CHAVE_CONTEXTO)===id) sessionStorage.removeItem(CHAVE_CONTEXTO);
+  toast('Empresa excluída.','ok');
   await carregarDados();
 }
 
@@ -642,6 +661,7 @@ const ACOES={
   'nova-empresa':()=>abrirModalEmpresa(null),
   'editar-empresa':b=>abrirModalEmpresa(b.dataset.id),
   'alternar-empresa':b=>alternarEmpresa(b.dataset.id),
+  'excluir-empresa':b=>excluirEmpresa(b.dataset.id),
   'acessar-empresa':b=>entrarContexto(b.dataset.id),
   'voltar-painel':()=>sairContexto(),
   'fechar-modal':()=>fecharModal(),
