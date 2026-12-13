@@ -2889,6 +2889,50 @@ function aplicarMarcaNaTela(){
     const ap=document.querySelector('meta[name="apple-mobile-web-app-title"]'); if(ap) ap.setAttribute('content','RDO '+m.nome);
   }catch(e){console.warn('marca na tela:',e);}
 }
+
+/* ===== APP INSTALÁVEL POR EMPRESA (Etapa E): ícone e nome do app seguem a empresa =====
+   Gera os ícones a partir do logo (ou das iniciais + cor da empresa) e troca o manifesto da página.
+   Quem instalar o app DEPOIS de entrar já leva o nome e o ícone da própria empresa.
+   Master Energy sem logo próprio: mantém os ícones de sempre. */
+function _inicialIconeApp(x,tam){
+  x.fillStyle=MARCA.c1; x.fillRect(0,0,tam,tam);
+  const ini=MARCA.nome.split(/\s+/).filter(Boolean).slice(0,2).map(p=>p[0]).join('').toUpperCase()||'?';
+  x.fillStyle='#fff'; x.font='bold '+Math.round(tam*0.42)+'px Arial, sans-serif'; x.textAlign='center'; x.textBaseline='middle';
+  x.fillText(ini,tam/2,tam/2+tam*0.03);
+}
+function _iconeApp(tam,logoSrc){
+  return new Promise((res)=>{
+    const c=document.createElement('canvas'); c.width=c.height=tam; const x=c.getContext('2d');
+    const fim=()=>res(c.toDataURL('image/png'));
+    if(!logoSrc){ _inicialIconeApp(x,tam); fim(); return; }
+    x.fillStyle='#fff'; x.fillRect(0,0,tam,tam);
+    const img=new Image();
+    img.onload=()=>{ const m=tam*0.16, box=tam-2*m, k=Math.min(box/img.width,box/img.height), w=img.width*k, h=img.height*k; x.drawImage(img,(tam-w)/2,(tam-h)/2,w,h); fim(); };
+    img.onerror=()=>{ _inicialIconeApp(x,tam); fim(); };
+    img.src=logoSrc;
+  });
+}
+async function aplicarAppInstalavel(prefixo,logoSrc){
+  try{
+    if(_ehMaster(MARCA.nome)&&!MARCA.logoPropria) return;
+    const [i180,i192,i512]=await Promise.all([_iconeApp(180,logoSrc),_iconeApp(192,logoSrc),_iconeApp(512,logoSrc)]);
+    document.querySelectorAll('link[rel="icon"],link[rel="shortcut icon"],link[rel="apple-touch-icon"]').forEach(l=>l.remove());
+    const add=(rel,href,sizes)=>{ const l=document.createElement('link'); l.rel=rel; l.type='image/png'; l.href=href; if(sizes) l.sizes=sizes; document.head.appendChild(l); };
+    add('apple-touch-icon',i180); add('icon',i192,'192x192'); add('icon',i512,'512x512');
+    const nomeApp=prefixo+' '+MARCA.nome;
+    const setMeta=(n,v)=>{ let m=document.querySelector('meta[name="'+n+'"]'); if(!m){m=document.createElement('meta');m.name=n;document.head.appendChild(m);} m.setAttribute('content',v); };
+    setMeta('apple-mobile-web-app-title',nomeApp); setMeta('application-name',nomeApp); setMeta('theme-color',MARCA.c1);
+    const base=location.origin+location.pathname.replace(/[^\/]*$/,'');
+    const man={name:nomeApp,short_name:nomeApp.slice(0,14),description:nomeApp,start_url:base+'index.html',scope:base,display:'standalone',orientation:'any',
+      background_color:'#ffffff',theme_color:MARCA.c1,lang:'pt-BR',
+      icons:[{src:i192,sizes:'192x192',type:'image/png',purpose:'any'},{src:i512,sizes:'512x512',type:'image/png',purpose:'any'},
+             {src:i192,sizes:'192x192',type:'image/png',purpose:'maskable'},{src:i512,sizes:'512x512',type:'image/png',purpose:'maskable'}]};
+    const url=URL.createObjectURL(new Blob([JSON.stringify(man)],{type:'application/manifest+json'}));
+    let lm=document.querySelector('link[rel="manifest"]'); if(!lm){lm=document.createElement('link');lm.rel='manifest';document.head.appendChild(lm);}
+    lm.href=url;
+  }catch(e){console.warn('app instalável:',e);}
+}
+
 // Lê a empresa de quem está logado e aplica nome, logo, cores e texto de cabeçalho.
 // Falhou? Mantém o padrão (nada trava).
 async function aplicarMarcaEmpresa(){
@@ -2902,7 +2946,9 @@ async function aplicarMarcaEmpresa(){
       const l=await _carregarLogoUrl(emp.logo_url);
       if(l){LOGO_SRC=l.src;LOGO_FMT='PNG';LOGO_AR=l.ar;} else if(!_ehMaster(emp.nome)){LOGO_SRC='';}
     } else if(!_ehMaster(emp.nome)){LOGO_SRC='';}   // empresa nova sem logo: não herda o logo da Master
+    MARCA.logoPropria=!!emp.logo_url;
     aplicarMarcaNaTela();
+    aplicarAppInstalavel('RDO',LOGO_SRC||'');
   }catch(e){console.warn('aplicarMarcaEmpresa:',e);}
 }
 
