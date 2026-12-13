@@ -406,6 +406,7 @@ $('form-login').addEventListener('submit',async ev=>{
   finally{btn.disabled=false;btn.textContent='Entrar';}
 });
 async function sair(){
+  try{await sb.rpc('definir_contexto_empresa',{p_empresa:null});}catch(e){}
   try{await sb.auth.signOut();}catch(e){}
   sessionStorage.removeItem(CHAVE_CONTEXTO);
   location.reload();
@@ -443,7 +444,9 @@ function trocarAba(nome){
 function renderEmpresas(){
   const tb=$('lista-empresas');
   if(!estado.empresas.length){tb.innerHTML='<tr><td colspan="5" class="vazio">Nenhuma empresa cadastrada. Clique em “+ Nova empresa”.</td></tr>';return;}
-  tb.innerHTML=estado.empresas.map(e=>{
+  const ordem=estado.empresas.filter(x=>!x.modelo).concat(estado.empresas.filter(x=>x.modelo));
+  tb.innerHTML=ordem.map(e=>{
+    if(e.modelo) return `<tr style="background:#f4f7fb"><td><div class="emp-nome"><span class="sem-logo">modelo</span><div>${esc(e.nome)}<div style="font-weight:400;font-size:12px;color:var(--suave)">Catálogos que cada empresa nova recebe como cópia. Não é uma empresa e não tem usuários.</div></div></div></td><td>—</td><td>—</td><td><span class="pill ok">Protegido</span></td><td><div class="acoes-linha"><button class="btn sec pequeno" type="button" data-acao="acessar-empresa" data-id="${esc(e.id)}">Editar catálogos</button></div></td></tr>`;
     const c=contagens(e.id),lim=e.limite_usuarios,pct=lim>0?Math.min(100,Math.round(c.enc/lim*100)):(c.enc>0?100:0),estourou=c.enc>lim;
     const logo=logoOk(e.logo_url)?`<img src="${esc(e.logo_url)}" alt="">`:'<span class="sem-logo">sem logo</span>';
     return `<tr>
@@ -462,7 +465,7 @@ function renderEmpresas(){
 async function alternarEmpresa(id){
   const e=estado.empresas.find(x=>x.id===id);if(!e)return;
   const novo=!e.ativo;
-  if(!confirm((novo?'Ativar':'Bloquear')+' a empresa “'+e.nome+'”?'+(novo?'':'\n\nOs usuários dela deixarão de ter acesso quando as tabelas operacionais forem conectadas.')))return;
+  if(!confirm((novo?'Ativar':'Bloquear')+' a empresa “'+e.nome+'”?'+(novo?'':'\n\nOs usuários dela deixam de conseguir entrar e de ver os dados (nada é apagado).')))return;
   const{error}=await sb.from('empresas').update({ativo:novo}).eq('id',id);
   if(error){toast(msgErro(error),'erro');return;}
   toast(novo?'Empresa ativada.':'Empresa bloqueada.','ok');
@@ -471,10 +474,12 @@ async function alternarEmpresa(id){
 
 async function excluirEmpresa(id){
   const e=estado.empresas.find(x=>x.id===id);if(!e)return;
+  if(e.modelo){toast('O Modelo da plataforma não pode ser excluído.','erro');return;}
+  if(e.ativo){toast('Por segurança, primeiro clique em “Bloquear” nesta empresa. Só empresa bloqueada pode ser excluída.','erro');return;}
   const vinc=estado.perfis.filter(p=>p.empresa_id===id).length;
   const aviso=vinc>0
-    ?'EXCLUIR DEFINITIVAMENTE a empresa “'+e.nome+'” e TAMBÉM os seus '+vinc+' usuário(s) (logins apagados de vez)?\nIsso não pode ser desfeito.\n\nPara confirmar, digite o nome exato da empresa:'
-    :'EXCLUIR DEFINITIVAMENTE a empresa “'+e.nome+'”?\nIsso não pode ser desfeito.\n\nPara confirmar, digite o nome exato da empresa:';
+    ?'EXCLUIR DEFINITIVAMENTE a empresa “'+e.nome+'” e TAMBÉM os seus '+vinc+' usuário(s) (logins apagados de vez) e TODOS os dados dela (obras, RDOs, escalas, funcionários, veículos, orçamentos, catálogos)?\nIsso não pode ser desfeito.\n\nPara confirmar, digite o nome exato da empresa:'
+    :'EXCLUIR DEFINITIVAMENTE a empresa “'+e.nome+'” e TODOS os dados dela (obras, RDOs, escalas, funcionários, veículos, orçamentos, catálogos)?\nIsso não pode ser desfeito.\n\nPara confirmar, digite o nome exato da empresa:';
   const digitado=prompt(aviso);
   if(digitado===null) return;
   if(digitado.trim()!==e.nome){toast('Nome digitado não confere. Nada foi excluído.','erro');return;}
@@ -672,6 +677,8 @@ async function carregarUsuariosEmpresa(id){
 async function entrarContexto(id){
   const e=estado.empresas.find(x=>x.id===id);
   if(!e){sairContexto();return;}
+  const rc=await sb.rpc('definir_contexto_empresa',{p_empresa:id});
+  if(rc.error){toast(msgErro(rc.error),'erro');sessionStorage.removeItem(CHAVE_CONTEXTO);return;}
   sessionStorage.setItem(CHAVE_CONTEXTO,id);
   estado.ctxEmpresaId=id;
   const faixa=$('faixa-contexto'),c1=corOk(e.cor_primaria)?e.cor_primaria:'#1457c8';
@@ -683,10 +690,11 @@ async function entrarContexto(id){
   estado.usuarios=null;
   renderContexto(e);
   window.scrollTo(0,0);
-  carregarUsuariosEmpresa(id);
+  if(e.modelo) estado.usuarios=[]; else carregarUsuariosEmpresa(id);
 }
 function sairContexto(){
   sessionStorage.removeItem(CHAVE_CONTEXTO);estado.ctxEmpresaId=null;
+  sb.rpc('definir_contexto_empresa',{p_empresa:null}).then(()=>{},()=>{});
   $('faixa-contexto').hidden=true;$('area-contexto').hidden=true;$('area-painel').hidden=false;
 }
 function fmtQuando(iso){if(!iso)return 'nunca';try{return new Date(iso).toLocaleString('pt-BR',{dateStyle:'short',timeStyle:'short'});}catch(e){return '';}}
@@ -710,7 +718,7 @@ function renderContexto(e){
         <button class="btn perigo pequeno" type="button" data-acao="usuario-excluir" data-id="${esc(u.id)}">Excluir</button>
       </div></td></tr>`).join('');
   $('contexto-corpo').innerHTML=`
-    <div class="aviso-caixa"><b>Etapa atual:</b> você já cria e gerencia os usuários desta empresa. Os dados operacionais (RDO, Escala, funcionários, veículos) ainda <b>não estão separados por empresa</b> e serão conectados na próxima etapa.</div>
+    ${e.modelo?'<div class="aviso-caixa"><b>Modelo da plataforma:</b> os catálogos (materiais e índices de produtividade) daqui são copiados para cada empresa NOVA. Empresas que já existem não mudam. Para editar, use “Abrir o sistema RDO” abaixo.</div>':''}
     <div class="grade">
       <div class="card"><h2>${esc(e.nome)}</h2>
         <p class="desc">Criada em ${esc(fmtData(e.created_at))} · ${e.ativo?'<span class="pill ok">Ativa</span>':'<span class="pill off">Bloqueada</span>'}</p>
@@ -723,12 +731,12 @@ function renderContexto(e){
         <div class="pdf-prev"><div class="cab">${logo}<div class="txt"><div class="tit" style="color:${c1}">${esc(e.nome)}</div>${esc(e.cabecalho_pdf||'(sem texto de cabeçalho cadastrado)')}</div></div>
         <div class="faixa" style="background:linear-gradient(90deg,${c1},${c2})"></div></div></div>
     </div>
-    <div class="card"><div class="barra-acoes" style="margin-bottom:6px"><h2 style="margin:0">Usuários da empresa</h2><span class="espaco"></span>
+    ${e.modelo?'':`<div class="card"><div class="barra-acoes" style="margin-bottom:6px"><h2 style="margin:0">Usuários da empresa</h2><span class="espaco"></span>
       <button class="btn" type="button" data-acao="novo-usuario"${e.ativo?'':' disabled title="Empresa bloqueada"'}>+ Novo usuário</button></div>
       <p class="desc">Admins não contam no limite. “Desligar” impede o login e guarda o histórico; “Excluir” apaga de vez.</p>
-      <div class="tabela-wrap"><table style="min-width:560px"><thead><tr><th>Usuário</th><th>Papel</th><th>Situação</th><th>Último acesso</th><th>Ações</th></tr></thead><tbody>${corpoUsuarios}</tbody></table></div></div>
+      <div class="tabela-wrap"><table style="min-width:560px"><thead><tr><th>Usuário</th><th>Papel</th><th>Situação</th><th>Último acesso</th><th>Ações</th></tr></thead><tbody>${corpoUsuarios}</tbody></table></div></div>`}
     <div class="card"><h2>Sistema operacional</h2>
-      <p class="desc">O RDO e a Escala ainda mostram os dados de sempre (sem filtro por empresa).</p>
+      <p class="desc">Ao abrir o sistema, você enxerga e edita <b>somente os dados de “${esc(e.nome)}”</b>. Para voltar ao painel, use o botão no topo ou saia.</p>
       <a class="btn sec" href="index.html?app=1" style="text-decoration:none;display:inline-block">Abrir o sistema RDO</a></div>`;
 }
 

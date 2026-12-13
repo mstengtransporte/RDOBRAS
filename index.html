@@ -16223,7 +16223,7 @@ body.dark .ose-orc-nota.info{color:#93c5fd}
       const meu=est.apelidos.find(a=>a.projeto_id===id&&a.apelido_chave===nk);
       if(meu){ const d=await c.from(T_APEL).delete().eq('id',meu.id); if(d.error) throw d.error; }
       if(nk!==p.projeto_chave){
-        const a=await c.from(T_APEL).upsert({projeto_id:id,cliente_chave:p.cliente_chave,apelido:p.projeto,apelido_chave:p.projeto_chave},{onConflict:'cliente_chave,apelido_chave'});
+        const a=await c.from(T_APEL).upsert({projeto_id:id,cliente_chave:p.cliente_chave,apelido:p.projeto,apelido_chave:p.projeto_chave},{onConflict:'empresa_id,cliente_chave,apelido_chave'});
         if(a.error) throw a.error;
       }
       toast('✓ Projeto renomeado para "'+nome+'".'); await recarregar();
@@ -16241,7 +16241,7 @@ body.dark .ose-orc-nota.info{color:#93c5fd}
     const p=est.projetos.find(x=>x.id===pid); if(!p) return;
     if(!confirm('Tratar "'+g.projeto+'" como o MESMO projeto que "'+p.projeto+'"?\n\nAs horas dos RDOs com esse nome passam a somar no orçamento de "'+p.projeto+'". Dá pra desfazer depois.')) return;
     await proteger(async()=>{
-      const r=await cliente().from(T_APEL).upsert({projeto_id:pid,cliente_chave:g.cliente_chave,apelido:g.projeto,apelido_chave:g.projeto_chave},{onConflict:'cliente_chave,apelido_chave'});
+      const r=await cliente().from(T_APEL).upsert({projeto_id:pid,cliente_chave:g.cliente_chave,apelido:g.projeto,apelido_chave:g.projeto_chave},{onConflict:'empresa_id,cliente_chave,apelido_chave'});
       if(r.error) throw r.error; est.abertos.add(pid); toast('✓ Vinculado a "'+p.projeto+'".'); await recarregar();
     });
   }
@@ -18999,7 +18999,7 @@ function listarMat(o,max){ const f=filtroMat(o), out=[]; let tot=0; const add=m=
 // grava no catálogo as peças geradas por norma que você escolheu (só o que for usado fica no banco)
 async function materializar(lista){ const c=cli(); if(!c) throw new Error('sem conexão com o banco'); const novos=lista.filter(m=>m.virtual&&!est.catalogo.some(x=>x.chave===m.chave)); if(!novos.length) return;
   const rows=novos.map(m=>{ const at=Object.assign({},m.atributos); delete at.virtual; return {chave:m.chave,disciplina:m.disciplina,categoria:m.categoria,descricao:m.descricao,especificacao:m.especificacao||'',unidade:m.unidade||'un',comprimento_barra_m:m.comprimento_barra_m,perda_pct:m.perda_pct||0,atributos:at}; });
-  const r=await c.from(TB.cat).upsert(rows,{onConflict:'chave',ignoreDuplicates:true}); if(r.error) throw r.error;
+  const r=await c.from(TB.cat).upsert(rows,{onConflict:'empresa_id,chave',ignoreDuplicates:true}); if(r.error) throw r.error;
   const s=await c.from(TB.cat).select(CAT_SELECT).in('chave',novos.map(m=>m.chave)); if(s.error) throw s.error;
   (s.data||[]).forEach(row=>{ if(!est.catalogo.some(x=>x.id===row.id)) est.catalogo.push(row); IDX.chaves.add(row.chave); }); est.catMaxAt=maxEm(est.catalogo); indexarCatalogo(); salvarCacheBase();
   if(!novos.every(m=>est.catalogo.some(x=>x.chave===m.chave))) throw new Error('a peça não voltou do banco'); }
