@@ -3089,14 +3089,63 @@ async function verificarSessaoEIniciar(){
 // desde o último acesso neste aparelho, apaga SÓ as listas de apoio guardadas localmente
 // (clientes, projetos, nomes, funções, veículos), para nada da empresa anterior aparecer na nova.
 // Rascunhos e RDOs pendentes NÃO são apagados (já ficam separados por dono/usuário).
+// ISOLAMENTO NO APARELHO: o RDO guarda no navegador uma cópia dos RDOs já baixados e vários caches
+// (nomes, clientes, orçamentos, catálogo...). Os painéis leem essa cópia. Por isso, se OUTRA empresa entrar
+// no mesmo navegador, tudo que for da empresa anterior sai de cena AGORA, antes de qualquer tela carregar:
+//  - rascunhos e configurações da empresa anterior ficam guardados à parte (zz-stash|<empresa>|...) e
+//    só voltam quando ELA mesma entrar de novo neste aparelho (nada se perde);
+//  - RDOs já enviados (que estão salvos na nuvem) são apenas removidos do aparelho;
+//  - o cache do catálogo/orçamento (IndexedDB) é apagado.
+// Dados anteriores a esta proteção (dono desconhecido) são tratados como "legado" e só voltam para a Master Energy.
+const _LS_FICA_NO_APARELHO=['rdo-theme','rdo-email-lembrado','rdo-empresa-id-local','rdo-ultimo-usuario-id'];
+function _lsDeEmpresa(k){ return k && !_LS_FICA_NO_APARELHO.includes(k) && !k.startsWith('zz-stash|') && !k.startsWith('sb-') && !k.startsWith('supabase'); }
+function _idbApagarCacheOrc(){
+  try{
+    if(!window.indexedDB) return;
+    const rq=indexedDB.open('orc-cache',1);
+    rq.onupgradeneeded=()=>{ try{ rq.result.createObjectStore('kv'); }catch(e){} };
+    rq.onsuccess=()=>{ try{ const db=rq.result; const t=db.transaction('kv','readwrite'); t.objectStore('kv').clear(); t.oncomplete=()=>db.close(); t.onerror=()=>db.close(); }catch(e){} };
+  }catch(e){}
+}
+function _guardarDadosDaEmpresa(dono){
+  const enviados=(()=>{ try{ return new Set(JSON.parse(localStorage.getItem('rdo-enviados')||'[]')); }catch(e){ return new Set(); } })();
+  const chaves=[]; for(let i=0;i<localStorage.length;i++){ const k=localStorage.key(i); if(_lsDeEmpresa(k)) chaves.push(k); }
+  chaves.forEach(k=>{
+    try{
+      if(k.startsWith('rdo-')&&!CHAVES_META_BACKUP.includes(k)&&enviados.has(k)){ localStorage.removeItem(k); return; } // já está na nuvem
+      const v=localStorage.getItem(k); if(v===null) return;
+      localStorage.setItem('zz-stash|'+dono+'|'+k,v);
+      localStorage.removeItem(k);
+    }catch(e){
+      // sem espaço para guardar à parte: remove só o que NÃO é rascunho (cache/lista); rascunho é mantido para não perder dado
+      try{ if(!(k.startsWith('rdo-')&&!CHAVES_META_BACKUP.includes(k))) localStorage.removeItem(k); }catch(_){}
+    }
+  });
+}
+function _restaurarDadosDaEmpresa(donos){
+  const achar=[]; for(let i=0;i<localStorage.length;i++){ const k=localStorage.key(i); if(k&&k.startsWith('zz-stash|')) achar.push(k); }
+  achar.forEach(sk=>{
+    const partes=sk.split('|'); const dono=partes[1]; if(!donos.includes(dono)) return;
+    const orig=partes.slice(2).join('|');
+    try{ if(localStorage.getItem(orig)===null) localStorage.setItem(orig,localStorage.getItem(sk)); localStorage.removeItem(sk); }catch(e){}
+  });
+}
 async function limparCachesSeOutraEmpresa(sbc){
   try{
-    const r=await sbc.rpc('minha_empresa_id'); const atual=r&&r.data; if(!atual) return;
+    const r=await sbc.rpc('minha_empresa_id');
+    if(r&&r.error) return;                       // sem rede/erro: não mexe (uso em campo offline)
+    const atual=(r&&r.data)||'__nenhuma__';      // sem empresa ativa (bloqueada etc.): nada de outra empresa deve aparecer
     const antes=localStorage.getItem('rdo-empresa-id-local');
-    if(antes&&antes!==atual){
-      ['rdo-clientes-cache','rdo-obras-modo-cache','projetos-orcados-cache','rdo-names-list','rdo-funcs-list','rdo-vehicles-list',
-       'rdo-ultimo-snapshot-nomes-escala','rdo-ultimo-snapshot-veiculos-escala','rdo-ultimo-snapshot-funcoes-escala','rdo-suspeitos-apagados-admin']
-        .forEach(k=>{ try{localStorage.removeItem(k);}catch(e){} });
+    if(antes!==atual){
+      const temDados=(()=>{ for(let i=0;i<localStorage.length;i++){ if(_lsDeEmpresa(localStorage.key(i))) return true; } return false; })();
+      if(temDados) _guardarDadosDaEmpresa(antes||'legado');
+      _idbApagarCacheOrc();
+      let donos=[atual];
+      if(atual!=='__nenhuma__'){
+        try{ const e=await sbc.from('empresas').select('nome').eq('id',atual).maybeSingle();
+             if(e&&e.data&&String(e.data.nome||'').trim().toLowerCase()==='master energy') donos.push('legado'); }catch(_){}
+      }
+      _restaurarDadosDaEmpresa(donos);
     }
     localStorage.setItem('rdo-empresa-id-local',atual);
   }catch(e){}
