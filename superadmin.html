@@ -257,6 +257,45 @@ tr:last-child td{border-bottom:none}
   </div>
 </div>
 
+<!-- ============ MODAL USUÁRIO ============ -->
+<div id="modal-usuario" class="modal-fundo" hidden>
+  <div class="modal" role="dialog" aria-modal="true" aria-labelledby="mu-titulo">
+    <h2 id="mu-titulo">Novo usuário</h2>
+    <div id="mu-campos-novo">
+      <div class="campo"><label for="mu-nome">Nome</label><input type="text" id="mu-nome" maxlength="80" autocomplete="off"></div>
+      <div class="campo"><label for="mu-email">E-mail de login</label><input type="text" id="mu-email" maxlength="120" autocomplete="off" autocapitalize="off" spellcheck="false">
+        <span class="ajuda">Pode ser um e-mail fictício (ex.: nome@empresa.app), mas a recuperação de senha por e-mail não funcionará.</span></div>
+      <div class="campo"><label for="mu-role">Papel</label>
+        <select id="mu-role" style="padding:9px 11px;border:1.5px solid var(--borda);border-radius:9px;background:#fff">
+          <option value="encarregado">Encarregado (conta no limite)</option>
+          <option value="admin">Admin da empresa (não conta no limite)</option></select></div>
+    </div>
+    <div class="campo"><label for="mu-senha">Senha</label>
+      <div class="cor-linha"><input type="text" id="mu-senha" maxlength="72" autocomplete="off" style="flex:1;max-width:none;font-family:ui-monospace,Menlo,monospace;padding:9px 11px;border:1.5px solid var(--borda);border-radius:9px">
+        <button class="btn sec pequeno" type="button" data-acao="gerar-senha">Gerar</button></div>
+      <span class="ajuda">Mínimo 8 caracteres. Depois de salvar, a senha aparece uma única vez para você copiar.</span></div>
+    <div id="mu-erro" role="alert" style="color:var(--erro);font-size:13.5px;min-height:18px"></div>
+    <div class="rodape">
+      <button class="btn sec" type="button" data-acao="fechar-modal-usuario">Cancelar</button>
+      <button class="btn" id="mu-salvar" type="button" data-acao="salvar-usuario">Criar usuário</button>
+    </div>
+  </div>
+</div>
+
+<!-- ============ MODAL CREDENCIAIS (aparece uma vez) ============ -->
+<div id="modal-cred" class="modal-fundo" hidden>
+  <div class="modal" role="dialog" aria-modal="true" aria-labelledby="mc-titulo">
+    <h2 id="mc-titulo">Pronto</h2>
+    <div class="aviso-caixa">Copie e envie agora para a pessoa. <b>Por segurança, a senha não será mostrada de novo.</b></div>
+    <p style="margin:0 0 6px"><b>E-mail:</b> <span id="mc-email"></span></p>
+    <p style="margin:0 0 14px"><b>Senha:</b> <span id="mc-senha" style="font-family:ui-monospace,Menlo,monospace;background:#f1f4f9;padding:2px 8px;border-radius:6px;user-select:all"></span></p>
+    <div class="rodape">
+      <button class="btn sec" type="button" data-acao="copiar-cred">Copiar</button>
+      <button class="btn" type="button" data-acao="fechar-cred">Fechar</button>
+    </div>
+  </div>
+</div>
+
 <div id="toast" hidden></div>
 
 <script>
@@ -601,39 +640,74 @@ async function salvarEmpresa(){
 }
 
 // ───────────────────────── contexto de empresa ─────────────────────────
+estado.usuarios=null;   // null = carregando; [] = vazio; {erro:'...'} = falha
+estado.ctxEmpresaId=null;
+
+// Chama a Edge Function "gerenciar-usuarios". Sempre devolve {ok, erro?, ...dados}.
+async function chamarFuncao(corpo){
+  try{
+    const{data,error}=await sb.functions.invoke('gerenciar-usuarios',{body:corpo});
+    if(error){
+      let msg='';
+      try{const r=error.context; if(r&&typeof r.json==='function'){const j=await r.json(); msg=(j&&j.erro)||'';}}catch(e){}
+      if(!msg){
+        const st=error.context&&error.context.status;
+        if(st===404||/not found|failed to send|fetch/i.test(error.message||'')) msg='A função de usuários ainda não foi instalada no Supabase (Edge Function “gerenciar-usuarios”).';
+        else msg=error.message||'Falha ao falar com o servidor.';
+      }
+      return{ok:false,erro:msg};
+    }
+    return data||{ok:false,erro:'Resposta vazia do servidor.'};
+  }catch(e){return{ok:false,erro:'Sem conexão com o servidor.'};}
+}
+async function carregarUsuariosEmpresa(id){
+  estado.usuarios=null;
+  const r=await chamarFuncao({acao:'listar',empresa_id:id});
+  if(estado.ctxEmpresaId!==id) return;
+  estado.usuarios=r.ok?r.usuarios:{erro:r.erro};
+  const e=estado.empresas.find(x=>x.id===id); if(e) renderContexto(e);
+}
 async function entrarContexto(id){
   const e=estado.empresas.find(x=>x.id===id);
   if(!e){sairContexto();return;}
   sessionStorage.setItem(CHAVE_CONTEXTO,id);
+  estado.ctxEmpresaId=id;
   const faixa=$('faixa-contexto'),c1=corOk(e.cor_primaria)?e.cor_primaria:'#1457c8';
   faixa.style.background=c1;faixa.style.color=corTexto(c1);
   faixa.innerHTML='<span>👁 Você está visualizando a empresa: <b>'+esc(e.nome)+'</b>'+(e.ativo?'':' (bloqueada)')+'</span><span class="espaco"></span>'
     +'<button class="btn pequeno" type="button" data-acao="voltar-painel">← Voltar ao Painel do Super Admin</button>';
   faixa.hidden=false;
   $('area-painel').hidden=true;$('area-contexto').hidden=false;
-  renderContexto(e,null);
-  // nomes dos usuários: melhor esforço, a partir da tabela "perfis" já existente
-  const ids=estado.perfis.filter(p=>p.empresa_id===id).map(p=>p.id);
-  if(ids.length){
-    try{
-      const{data}=await sb.from('perfis').select('id,nome').in('id',ids);
-      if(data&&sessionStorage.getItem(CHAVE_CONTEXTO)===id) renderContexto(e,Object.fromEntries(data.map(x=>[x.id,x.nome])));
-    }catch(err){}
-  }
+  estado.usuarios=null;
+  renderContexto(e);
   window.scrollTo(0,0);
+  carregarUsuariosEmpresa(id);
 }
 function sairContexto(){
-  sessionStorage.removeItem(CHAVE_CONTEXTO);
+  sessionStorage.removeItem(CHAVE_CONTEXTO);estado.ctxEmpresaId=null;
   $('faixa-contexto').hidden=true;$('area-contexto').hidden=true;$('area-painel').hidden=false;
 }
-function renderContexto(e,nomes){
-  const c=contagens(e.id),usuarios=estado.perfis.filter(p=>p.empresa_id===e.id);
+function fmtQuando(iso){if(!iso)return 'nunca';try{return new Date(iso).toLocaleString('pt-BR',{dateStyle:'short',timeStyle:'short'});}catch(e){return '';}}
+function renderContexto(e){
+  const c=contagens(e.id);
   const c1=corOk(e.cor_primaria)?e.cor_primaria:'#1457c8',c2=corOk(e.cor_secundaria)?e.cor_secundaria:'#0d8fd8';
   const logo=logoOk(e.logo_url)?`<img src="${esc(e.logo_url)}" alt="">`:'';
-  const linhas=usuarios.length?usuarios.map(u=>`<tr><td>${esc((nomes&&nomes[u.id])||('usuário '+u.id.slice(0,8)))}</td><td>${u.role==='admin'?'Admin':'Encarregado'}</td><td>${u.ativo?'<span class="pill ok">Ativo</span>':'<span class="pill off">Desativado</span>'}</td></tr>`).join('')
-    :'<tr><td colspan="3" class="vazio">Nenhum usuário vinculado a esta empresa ainda.</td></tr>';
+  let corpoUsuarios;
+  const us=estado.usuarios;
+  if(us===null) corpoUsuarios='<tr><td colspan="5" class="vazio">Carregando usuários…</td></tr>';
+  else if(!Array.isArray(us)) corpoUsuarios=`<tr><td colspan="5" class="vazio" style="color:var(--erro)">${esc(us.erro||'Erro ao carregar usuários.')}</td></tr>`;
+  else if(!us.length) corpoUsuarios='<tr><td colspan="5" class="vazio">Nenhum usuário nesta empresa ainda. Clique em “+ Novo usuário”.</td></tr>';
+  else corpoUsuarios=us.map(u=>`<tr>
+      <td><b>${esc(u.nome||'(sem nome)')}</b><div style="font-size:12.5px;color:var(--suave)">${esc(u.email)}</div></td>
+      <td>${u.role==='admin'?'Admin':'Encarregado'}</td>
+      <td>${u.ativo?'<span class="pill ok">Ativo</span>':'<span class="pill off">Desligado</span>'}</td>
+      <td style="font-size:13px">${esc(fmtQuando(u.ultimo_login))}</td>
+      <td><div class="acoes-linha">
+        <button class="btn sec pequeno" type="button" data-acao="usuario-senha" data-id="${esc(u.id)}">Nova senha</button>
+        <button class="btn ${u.ativo?'perigo':'sec'} pequeno" type="button" data-acao="usuario-ativo" data-id="${esc(u.id)}">${u.ativo?'Desligar':'Reativar'}</button>
+      </div></td></tr>`).join('');
   $('contexto-corpo').innerHTML=`
-    <div class="aviso-caixa"><b>Etapa atual:</b> este contexto mostra a identidade e os usuários da empresa. Os dados operacionais (RDO, Escala, funcionários, veículos) ainda <b>não estão separados por empresa</b> e serão conectados na próxima etapa.</div>
+    <div class="aviso-caixa"><b>Etapa atual:</b> você já cria e gerencia os usuários desta empresa. Os dados operacionais (RDO, Escala, funcionários, veículos) ainda <b>não estão separados por empresa</b> e serão conectados na próxima etapa.</div>
     <div class="grade">
       <div class="card"><h2>${esc(e.nome)}</h2>
         <p class="desc">Criada em ${esc(fmtData(e.created_at))} · ${e.ativo?'<span class="pill ok">Ativa</span>':'<span class="pill off">Bloqueada</span>'}</p>
@@ -646,12 +720,81 @@ function renderContexto(e,nomes){
         <div class="pdf-prev"><div class="cab">${logo}<div class="txt"><div class="tit" style="color:${c1}">${esc(e.nome)}</div>${esc(e.cabecalho_pdf||'(sem texto de cabeçalho cadastrado)')}</div></div>
         <div class="faixa" style="background:linear-gradient(90deg,${c1},${c2})"></div></div></div>
     </div>
-    <div class="card"><h2>Usuários da empresa</h2>
-      <p class="desc">Somente leitura. A criação e o desligamento de usuários virão numa etapa seguinte.</p>
-      <div class="tabela-wrap"><table style="min-width:420px"><thead><tr><th>Usuário</th><th>Papel</th><th>Situação</th></tr></thead><tbody>${linhas}</tbody></table></div></div>
+    <div class="card"><div class="barra-acoes" style="margin-bottom:6px"><h2 style="margin:0">Usuários da empresa</h2><span class="espaco"></span>
+      <button class="btn" type="button" data-acao="novo-usuario"${e.ativo?'':' disabled title="Empresa bloqueada"'}>+ Novo usuário</button></div>
+      <p class="desc">Admins não contam no limite. “Desligar” impede o login, mas guarda o histórico.</p>
+      <div class="tabela-wrap"><table style="min-width:560px"><thead><tr><th>Usuário</th><th>Papel</th><th>Situação</th><th>Último acesso</th><th>Ações</th></tr></thead><tbody>${corpoUsuarios}</tbody></table></div></div>
     <div class="card"><h2>Sistema operacional</h2>
       <p class="desc">O RDO e a Escala ainda mostram os dados de sempre (sem filtro por empresa).</p>
       <a class="btn sec" href="index.html?app=1" style="text-decoration:none;display:inline-block">Abrir o sistema RDO</a></div>`;
+}
+
+// ───────────────────────── usuários: criar / senha / desligar ─────────────────────────
+function gerarSenha(){
+  const alfa='abcdefghjkmnpqrstuvwxyzABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+  const buf=new Uint32Array(12);crypto.getRandomValues(buf);
+  return Array.from(buf,n=>alfa[n%alfa.length]).join('');
+}
+let _acaoSenha=null; // {tipo:'novo'} ou {tipo:'redefinir',id}
+function abrirModalUsuario(tipo,id){
+  const e=estado.empresas.find(x=>x.id===estado.ctxEmpresaId);if(!e)return;
+  _acaoSenha={tipo,id};
+  const novo=tipo==='novo';
+  const u=!novo&&Array.isArray(estado.usuarios)?estado.usuarios.find(x=>x.id===id):null;
+  $('mu-titulo').textContent=novo?'Novo usuário — '+e.nome:'Nova senha — '+(u?(u.nome||u.email):'');
+  $('mu-campos-novo').hidden=!novo;
+  $('mu-nome').value='';$('mu-email').value='';$('mu-role').value='encarregado';
+  $('mu-senha').value=gerarSenha();
+  $('mu-erro').textContent='';
+  $('mu-salvar').textContent=novo?'Criar usuário':'Salvar nova senha';
+  $('modal-usuario').hidden=false;
+  (novo?$('mu-nome'):$('mu-senha')).focus();
+}
+function fecharModalUsuario(){$('modal-usuario').hidden=true;_acaoSenha=null;}
+async function salvarUsuario(){
+  if(!_acaoSenha)return;
+  const btn=$('mu-salvar'),erroEl=$('mu-erro');erroEl.textContent='';
+  const senha=$('mu-senha').value;
+  if(senha.length<8){erroEl.textContent='A senha precisa ter 8 caracteres ou mais.';return;}
+  let corpo,resumo;
+  if(_acaoSenha.tipo==='novo'){
+    const nome=$('mu-nome').value.trim(),email=$('mu-email').value.trim().toLowerCase();
+    if(!nome){erroEl.textContent='Informe o nome.';return;}
+    if(!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(email)){erroEl.textContent='E-mail inválido.';return;}
+    corpo={acao:'criar',empresa_id:estado.ctxEmpresaId,nome,email,senha,role:$('mu-role').value};
+    resumo={email,senha,titulo:'Usuário criado'};
+  }else{
+    const u=(estado.usuarios||[]).find(x=>x.id===_acaoSenha.id);
+    corpo={acao:'senha',user_id:_acaoSenha.id,senha};
+    resumo={email:u?u.email:'',senha,titulo:'Senha alterada'};
+  }
+  btn.disabled=true;const rot=btn.textContent;btn.textContent='Salvando…';
+  const r=await chamarFuncao(corpo);
+  btn.disabled=false;btn.textContent=rot;
+  if(!r.ok){erroEl.textContent=r.erro||'Erro.';return;}
+  fecharModalUsuario();
+  mostrarCredenciais(resumo);
+  await carregarDados();
+  carregarUsuariosEmpresa(estado.ctxEmpresaId);
+}
+function mostrarCredenciais(r){
+  $('mc-titulo').textContent=r.titulo;
+  $('mc-email').textContent=r.email;$('mc-senha').textContent=r.senha;
+  $('modal-cred').hidden=false;
+}
+async function copiarCredenciais(){
+  const txt='E-mail: '+$('mc-email').textContent+'\nSenha: '+$('mc-senha').textContent;
+  try{await navigator.clipboard.writeText(txt);toast('Copiado.','ok');}catch(e){toast('Não foi possível copiar. Selecione o texto e copie manualmente.','erro');}
+}
+async function alternarUsuario(id){
+  const u=(estado.usuarios||[]).find(x=>x.id===id);if(!u)return;
+  const novo=!u.ativo;
+  if(!confirm((novo?'Reativar ':'Desligar ')+(u.nome||u.email)+'?'+(novo?'':'\n\nEle não conseguirá mais entrar no sistema.')))return;
+  const r=await chamarFuncao({acao:'ativo',user_id:id,ativo:novo});
+  if(!r.ok){toast(r.erro||'Erro.','erro');return;}
+  toast(novo?'Usuário reativado.':'Usuário desligado.','ok');
+  await carregarDados();
+  carregarUsuariosEmpresa(estado.ctxEmpresaId);
 }
 
 // ───────────────────────── cliques ─────────────────────────
@@ -662,6 +805,14 @@ const ACOES={
   'editar-empresa':b=>abrirModalEmpresa(b.dataset.id),
   'alternar-empresa':b=>alternarEmpresa(b.dataset.id),
   'excluir-empresa':b=>excluirEmpresa(b.dataset.id),
+  'novo-usuario':()=>abrirModalUsuario('novo'),
+  'usuario-senha':b=>abrirModalUsuario('redefinir',b.dataset.id),
+  'usuario-ativo':b=>alternarUsuario(b.dataset.id),
+  'fechar-modal-usuario':()=>fecharModalUsuario(),
+  'salvar-usuario':()=>salvarUsuario(),
+  'gerar-senha':()=>{$('mu-senha').value=gerarSenha();},
+  'fechar-cred':()=>{$('modal-cred').hidden=true;$('mc-senha').textContent='';},
+  'copiar-cred':()=>copiarCredenciais(),
   'acessar-empresa':b=>entrarContexto(b.dataset.id),
   'voltar-painel':()=>sairContexto(),
   'fechar-modal':()=>fecharModal(),
@@ -674,7 +825,7 @@ document.addEventListener('click',ev=>{
   const b=ev.target.closest('[data-acao]');
   if(b&&ACOES[b.dataset.acao]){ev.preventDefault();ACOES[b.dataset.acao](b);}
 });
-document.addEventListener('keydown',ev=>{if(ev.key==='Escape'&&!$('modal-empresa').hidden)fecharModal();});
+document.addEventListener('keydown',ev=>{if(ev.key==='Escape'){if(!$('modal-empresa').hidden)fecharModal();if(!$('modal-usuario').hidden)fecharModalUsuario();}});
 
 iniciar().catch(e=>{
   console.error(e);
