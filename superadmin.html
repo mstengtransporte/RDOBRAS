@@ -472,18 +472,17 @@ async function alternarEmpresa(id){
 async function excluirEmpresa(id){
   const e=estado.empresas.find(x=>x.id===id);if(!e)return;
   const vinc=estado.perfis.filter(p=>p.empresa_id===id).length;
-  if(vinc>0){
-    alert('Não é possível excluir “'+e.nome+'”: ela ainda tem '+vinc+' usuário(s) vinculado(s).\n\nPara impedir o acesso sem apagar nada, use “Bloquear”.');
-    return;
-  }
-  const digitado=prompt('EXCLUIR DEFINITIVAMENTE a empresa “'+e.nome+'”?\nIsso não pode ser desfeito.\n\nPara confirmar, digite o nome exato da empresa:');
+  const aviso=vinc>0
+    ?'EXCLUIR DEFINITIVAMENTE a empresa “'+e.nome+'” e TAMBÉM os seus '+vinc+' usuário(s) (logins apagados de vez)?\nIsso não pode ser desfeito.\n\nPara confirmar, digite o nome exato da empresa:'
+    :'EXCLUIR DEFINITIVAMENTE a empresa “'+e.nome+'”?\nIsso não pode ser desfeito.\n\nPara confirmar, digite o nome exato da empresa:';
+  const digitado=prompt(aviso);
   if(digitado===null) return;
   if(digitado.trim()!==e.nome){toast('Nome digitado não confere. Nada foi excluído.','erro');return;}
-  const{error}=await sb.from('empresas').delete().eq('id',id);
-  if(error){toast(msgErro(error),'erro');return;}
-  try{await sb.storage.from(BUCKET).remove(['empresas/'+id+'/logo.webp','empresas/'+id+'/logo.png']);}catch(err){}
+  // sempre pela função do servidor: apaga usuários, empresa e arquivos de logo, tudo junto
+  const r=await chamarFuncao({acao:'excluir_empresa',empresa_id:id,confirmar_nome:digitado.trim()});
+  if(!r.ok){toast(r.erro||'Erro ao excluir.','erro');return;}
   if(sessionStorage.getItem(CHAVE_CONTEXTO)===id) sessionStorage.removeItem(CHAVE_CONTEXTO);
-  toast('Empresa excluída.','ok');
+  toast('Empresa excluída'+(r.usuarios_removidos?' ('+r.usuarios_removidos+' usuário(s) removido(s))':'')+'.','ok');
   await carregarDados();
 }
 
@@ -522,6 +521,8 @@ async function enviarLogo(caminhoBase,blob){
   const caminho=caminhoBase+'.'+ext;
   const{error}=await sb.storage.from(BUCKET).upload(caminho,blob,{upsert:true,contentType:blob.type,cacheControl:'3600'});
   if(error) throw error;
+  // não deixa arquivo velho (outra extensão) sobrando no Storage
+  try{await sb.storage.from(BUCKET).remove([caminhoBase+'.'+(ext==='png'?'webp':'png')]);}catch(e){}
   return sb.storage.from(BUCKET).getPublicUrl(caminho).data.publicUrl+'?v='+Date.now();
 }
 function kb(b){return Math.round(b.size/1024)+' KB';}
@@ -578,7 +579,7 @@ async function salvarMarca(){
     btn.disabled=true;btn.textContent='Salvando…';
     let logo=estado.config?.logo_url||null;
     if(estado.logoMarca instanceof Blob) logo=await enviarLogo('plataforma/logo',estado.logoMarca);
-    else if(estado.logoMarca===null) logo=null;
+    else if(estado.logoMarca===null){logo=null;try{await sb.storage.from(BUCKET).remove(['plataforma/logo.webp','plataforma/logo.png']);}catch(e){}}
     const{data,error}=await sb.from('config_plataforma').upsert({id:1,nome_plataforma:nome,cor_primaria:cor,logo_url:logo}).select().single();
     if(error) throw error;
     estado.config=data;aplicarMarca();renderMarca();
@@ -631,6 +632,7 @@ async function salvarEmpresa(){
     }else if(estado.logoEmpresa===null){
       const{error}=await sb.from('empresas').update({logo_url:null}).eq('id',id);
       if(error) throw error;
+      try{await sb.storage.from(BUCKET).remove(['empresas/'+id+'/logo.webp','empresas/'+id+'/logo.png']);}catch(e){}
     }
     fecharModal();toast('Empresa salva.','ok');
     await carregarDados();
@@ -705,6 +707,7 @@ function renderContexto(e){
       <td><div class="acoes-linha">
         <button class="btn sec pequeno" type="button" data-acao="usuario-senha" data-id="${esc(u.id)}">Nova senha</button>
         <button class="btn ${u.ativo?'perigo':'sec'} pequeno" type="button" data-acao="usuario-ativo" data-id="${esc(u.id)}">${u.ativo?'Desligar':'Reativar'}</button>
+        <button class="btn perigo pequeno" type="button" data-acao="usuario-excluir" data-id="${esc(u.id)}">Excluir</button>
       </div></td></tr>`).join('');
   $('contexto-corpo').innerHTML=`
     <div class="aviso-caixa"><b>Etapa atual:</b> você já cria e gerencia os usuários desta empresa. Os dados operacionais (RDO, Escala, funcionários, veículos) ainda <b>não estão separados por empresa</b> e serão conectados na próxima etapa.</div>
@@ -722,7 +725,7 @@ function renderContexto(e){
     </div>
     <div class="card"><div class="barra-acoes" style="margin-bottom:6px"><h2 style="margin:0">Usuários da empresa</h2><span class="espaco"></span>
       <button class="btn" type="button" data-acao="novo-usuario"${e.ativo?'':' disabled title="Empresa bloqueada"'}>+ Novo usuário</button></div>
-      <p class="desc">Admins não contam no limite. “Desligar” impede o login, mas guarda o histórico.</p>
+      <p class="desc">Admins não contam no limite. “Desligar” impede o login e guarda o histórico; “Excluir” apaga de vez.</p>
       <div class="tabela-wrap"><table style="min-width:560px"><thead><tr><th>Usuário</th><th>Papel</th><th>Situação</th><th>Último acesso</th><th>Ações</th></tr></thead><tbody>${corpoUsuarios}</tbody></table></div></div>
     <div class="card"><h2>Sistema operacional</h2>
       <p class="desc">O RDO e a Escala ainda mostram os dados de sempre (sem filtro por empresa).</p>
@@ -786,6 +789,15 @@ async function copiarCredenciais(){
   const txt='E-mail: '+$('mc-email').textContent+'\nSenha: '+$('mc-senha').textContent;
   try{await navigator.clipboard.writeText(txt);toast('Copiado.','ok');}catch(e){toast('Não foi possível copiar. Selecione o texto e copie manualmente.','erro');}
 }
+async function excluirUsuario(id){
+  const u=(estado.usuarios||[]).find(x=>x.id===id);if(!u)return;
+  if(!confirm('EXCLUIR DEFINITIVAMENTE '+(u.nome||u.email)+' ('+u.email+')?\n\nO login e o cadastro são apagados de vez e não podem ser recuperados.\nSe só quer impedir o acesso, use “Desligar”.'))return;
+  const r=await chamarFuncao({acao:'excluir_usuario',user_id:id});
+  if(!r.ok){toast(r.erro||'Erro.','erro');return;}
+  toast('Usuário excluído.','ok');
+  await carregarDados();
+  carregarUsuariosEmpresa(estado.ctxEmpresaId);
+}
 async function alternarUsuario(id){
   const u=(estado.usuarios||[]).find(x=>x.id===id);if(!u)return;
   const novo=!u.ativo;
@@ -808,6 +820,7 @@ const ACOES={
   'novo-usuario':()=>abrirModalUsuario('novo'),
   'usuario-senha':b=>abrirModalUsuario('redefinir',b.dataset.id),
   'usuario-ativo':b=>alternarUsuario(b.dataset.id),
+  'usuario-excluir':b=>excluirUsuario(b.dataset.id),
   'fechar-modal-usuario':()=>fecharModalUsuario(),
   'salvar-usuario':()=>salvarUsuario(),
   'gerar-senha':()=>{$('mu-senha').value=gerarSenha();},
