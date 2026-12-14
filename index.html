@@ -14812,11 +14812,13 @@ function coletarTodosOsDadosParaBackup(){
   const rdos={}; const meta={};
   for(let i=0;i<localStorage.length;i++){
     const k=localStorage.key(i);
-    if(!k||!k.startsWith('rdo-')) continue;
+    if(!k||!k.startsWith('rdo-')||k==='rdo-empresa-id-local') continue;
     if(CHAVES_META_BACKUP.includes(k)) meta[k]=localStorage.getItem(k);
     else rdos[k]=localStorage.getItem(k);
   }
-  return {versao:1,geradoEm:new Date().toISOString(),rdos,meta};
+  // marca de dono: um backup só pode ser restaurado na MESMA empresa que o gerou
+  let empresa_id=null; try{ empresa_id=localStorage.getItem('rdo-empresa-id-local')||null; if(empresa_id==='__nenhuma__') empresa_id=null; }catch(e){}
+  return {versao:2,empresa_id,empresa_nome:(typeof MARCA!=='undefined'?MARCA.nome:''),geradoEm:new Date().toISOString(),rdos,meta};
 }
 
 function abrirBackup(){
@@ -14936,6 +14938,14 @@ function importarBackupArquivo(inputEl){
       showToast('Arquivo inválido — não parece um backup deste app.','#dc2626');
       inputEl.value=''; return;
     }
+    // TRAVA ENTRE EMPRESAS: backup de uma empresa não entra em outra (nem por engano).
+    // Backups antigos (sem marca de empresa) só podem ser restaurados na Master Energy.
+    let _meuId=null; try{ _meuId=localStorage.getItem('rdo-empresa-id-local'); }catch(e){}
+    const _donoOk = dados.empresa_id ? (dados.empresa_id===_meuId) : (typeof _ehMaster==='function' && _ehMaster(MARCA.nome));
+    if(!_donoOk){
+      alert('⛔ Este backup pertence a outra empresa'+(dados.empresa_nome?' ('+dados.empresa_nome+')':' ou é antigo demais para ser identificado')+'.\n\nPor segurança, ele não pode ser restaurado aqui. Nada foi alterado.');
+      inputEl.value=''; return;
+    }
     const qtd=Object.keys(dados.rdos).length;
     const ok=confirm(`Esse arquivo tem ${qtd} RDO(s). Todos eles vão ser atualizados juntos, de uma vez só, neste aparelho. RDOs que tiverem o mesmo dia já salvo aqui serão substituídos pela versão do arquivo. Continuar?`);
     if(!ok){ inputEl.value=''; return; }
@@ -14944,9 +14954,10 @@ function importarBackupArquivo(inputEl){
     // sem nada ter sido salvo. Agora o aviso reflete o que realmente aconteceu.
     let sucesso=0, falha=0;
     Object.entries(dados.rdos).forEach(([k,v])=>{
+      if(k==='rdo-empresa-id-local'||!k.startsWith('rdo-')){ return; }
       try{ localStorage.setItem(k,v); sucesso++; }catch(err){ falha++; }
     });
-    if(dados.meta) Object.entries(dados.meta).forEach(([k,v])=>{ try{ localStorage.setItem(k,v); }catch(err){} });
+    if(dados.meta) Object.entries(dados.meta).forEach(([k,v])=>{ if(k==='rdo-empresa-id-local'||!k.startsWith('rdo-')) return; try{ localStorage.setItem(k,v); }catch(err){} });
     inputEl.value='';
     if(falha>0 && sucesso===0){
       showToast(`❌ NENHUM RDO foi restaurado — armazenamento do aparelho está cheio. Libere espaço e tente de novo.`,'#dc2626');
