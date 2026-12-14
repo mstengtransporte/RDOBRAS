@@ -3140,6 +3140,7 @@ async function limparCachesSeOutraEmpresa(sbc){
       const temDados=(()=>{ for(let i=0;i<localStorage.length;i++){ if(_lsDeEmpresa(localStorage.key(i))) return true; } return false; })();
       if(temDados) _guardarDadosDaEmpresa(antes||'legado');
       _idbApagarCacheOrc();
+      try{ sessionStorage.removeItem('orc-base-v1'); }catch(e){}
       let donos=[atual];
       if(atual!=='__nenhuma__'){
         try{ const e=await sbc.from('empresas').select('nome').eq('id',atual).maybeSingle();
