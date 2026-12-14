@@ -1,0 +1,129 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Plataforma de gestão de obras</title>
+<meta name="description" content="Relatório diário de obra, escala de equipes e veículos, andamento e orçamentos em uma plataforma para várias empresas.">
+<style>
+:root{--pri:#3ea6ff;--pri-txt:#06121f;--bg:#070d18;--card:#0e1829;--bd:#1c2b45;--tx:#e8eef8;--mut:#93a4bf}
+*{box-sizing:border-box}html{scroll-behavior:smooth}
+body{margin:0;background:var(--bg);color:var(--tx);font:16px/1.55 system-ui,-apple-system,Segoe UI,Roboto,Arial,sans-serif}
+a{color:inherit}
+.wrap{max-width:1040px;margin:0 auto;padding:0 22px}
+header.top{display:flex;align-items:center;justify-content:space-between;padding:18px 0}
+.marca{display:flex;align-items:center;gap:12px;font-weight:800;font-size:19px;letter-spacing:.01em}
+.marca img{height:40px;width:auto;border-radius:6px;display:none}
+.btn{display:inline-block;padding:12px 22px;border-radius:10px;font-weight:700;text-decoration:none;border:1px solid var(--bd);background:transparent;color:var(--tx)}
+.btn.pri{background:var(--pri);border-color:var(--pri);color:var(--pri-txt)}
+.hero{padding:64px 0 54px;text-align:center;background:radial-gradient(ellipse 70% 60% at 50% 0%,color-mix(in srgb,var(--pri) 22%,transparent),transparent 70%)}
+.hero h1{font-size:clamp(30px,5.4vw,52px);line-height:1.1;margin:0 0 16px;letter-spacing:-.02em}
+.hero p{max-width:640px;margin:0 auto 28px;color:var(--mut);font-size:18px}
+.hero .acoes{display:flex;gap:12px;justify-content:center;flex-wrap:wrap}
+h2{font-size:clamp(24px,3.6vw,34px);margin:0 0 10px;letter-spacing:-.01em}
+section{padding:46px 0}
+.sub{color:var(--mut);max-width:640px;margin:0 0 26px}
+.grade{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:14px}
+.card{background:var(--card);border:1px solid var(--bd);border-radius:14px;padding:20px}
+.card h3{margin:0 0 6px;font-size:17px}
+.card p{margin:0;color:var(--mut);font-size:15px}
+.ic{width:38px;height:38px;border-radius:10px;display:grid;place-items:center;margin-bottom:12px;background:color-mix(in srgb,var(--pri) 18%,transparent);color:var(--pri);font-size:19px}
+.faixa{background:var(--card);border-block:1px solid var(--bd)}
+.passos{counter-reset:p;display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:14px}
+.passos div{position:relative;padding:18px 18px 18px 58px;background:var(--bg);border:1px solid var(--bd);border-radius:14px}
+.passos div:before{counter-increment:p;content:counter(p);position:absolute;left:16px;top:16px;width:30px;height:30px;border-radius:50%;background:var(--pri);color:var(--pri-txt);font-weight:800;display:grid;place-items:center}
+.passos b{display:block;margin-bottom:2px}.passos span{color:var(--mut);font-size:15px}
+.final{text-align:center}.final .acoes{display:flex;gap:12px;justify-content:center;flex-wrap:wrap;margin-top:18px}
+footer{padding:28px 0 40px;color:var(--mut);font-size:13px;text-align:center;border-top:1px solid var(--bd)}
+@media(max-width:560px){.hero{padding-top:36px}}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header class="top">
+    <div class="marca"><img id="logo" alt=""><span id="nome">Plataforma</span></div>
+    <a class="btn" id="b-entrar-topo" href="#acesso">Entrar</a>
+  </header>
+</div>
+
+<div class="hero"><div class="wrap">
+  <h1>Obra organizada, equipe alinhada, tudo com a marca da sua empresa</h1>
+  <p>Relatório diário de obra, escala de equipes e veículos, andamento e orçamentos em um só lugar, acessível pelo celular e pelo computador.</p>
+  <div class="acoes">
+    <a class="btn pri" href="#acesso">Acessar o sistema</a>
+    <a class="btn" id="b-contato" href="#" style="display:none" target="_blank" rel="noopener">Quero conhecer</a>
+  </div>
+</div></div>
+
+<section><div class="wrap">
+  <h2>O que a plataforma faz</h2>
+  <p class="sub">Ferramentas do dia a dia da obra, no mesmo sistema.</p>
+  <div class="grade">
+    <div class="card"><div class="ic">📋</div><h3>Relatório Diário de Obra</h3><p>O encarregado preenche no celular e gera PDF, Excel e texto pronto para WhatsApp.</p></div>
+    <div class="card"><div class="ic">👷</div><h3>Escala de equipes e veículos</h3><p>Organize quem trabalha onde em cada dia, com funcionários, obras e frota.</p></div>
+    <div class="card"><div class="ic">📈</div><h3>Andamento e extra escopo</h3><p>Acompanhe o avanço das obras e registre o que foi executado além do previsto.</p></div>
+    <div class="card"><div class="ic">🧮</div><h3>Orçamentos e requisições</h3><p>Monte orçamentos a partir do catálogo de materiais e dos índices de produtividade da empresa.</p></div>
+    <div class="card"><div class="ic">⏱️</div><h3>Horas extras</h3><p>Controle de horas extras com planilha pronta para conferência.</p></div>
+    <div class="card"><div class="ic">📱</div><h3>App no celular</h3><p>Instale na tela inicial, com o nome e o ícone da sua empresa.</p></div>
+  </div>
+</div></section>
+
+<section class="faixa"><div class="wrap">
+  <h2>Feito para várias empresas, sem misturar nada</h2>
+  <p class="sub">Cada empresa tem o seu ambiente: dados, usuários e catálogos próprios.</p>
+  <div class="grade">
+    <div class="card"><div class="ic">🔒</div><h3>Dados separados</h3><p>Obras, RDOs, funcionários e veículos de uma empresa nunca aparecem para outra.</p></div>
+    <div class="card"><div class="ic">🎨</div><h3>Sua marca em tudo</h3><p>Logo, nome e cores da empresa nas telas, nos PDFs, no Excel e nas mensagens.</p></div>
+    <div class="card"><div class="ic">🛠️</div><h3>Catálogos editáveis</h3><p>Cada empresa recebe a sua cópia do catálogo e ajusta como precisar.</p></div>
+    <div class="card"><div class="ic">👥</div><h3>Usuários por empresa</h3><p>Administradores e encarregados com acesso só ao que é da própria empresa.</p></div>
+  </div>
+</div></section>
+
+<section><div class="wrap">
+  <h2>Como começar</h2>
+  <p class="sub">Simples para a empresa e para quem está no campo.</p>
+  <div class="passos">
+    <div><b>Cadastro da empresa</b><span>Criamos o ambiente com o nome, o logo e as cores da sua empresa.</span></div>
+    <div><b>Acessos da equipe</b><span>Cada pessoa recebe o seu usuário e senha.</span></div>
+    <div><b>Uso no dia a dia</b><span>Preencha o RDO e monte a escala. Os relatórios saem prontos.</span></div>
+  </div>
+</div></section>
+
+<section id="acesso" class="faixa"><div class="wrap final">
+  <h2>Já tem acesso?</h2>
+  <p class="sub" style="margin-inline:auto">Entre com o e-mail e a senha que a sua empresa recebeu.</p>
+  <div class="acoes">
+    <a class="btn pri" href="https://diariodeobras-sandy.vercel.app">Entrar no RDO</a>
+    <a class="btn" href="https://escala-diaria-de-trabalho.vercel.app">Entrar na Escala</a>
+  </div>
+</div></section>
+
+<footer><div class="wrap">© <span id="ano"></span> <span id="nome2">Plataforma</span>. Todos os direitos reservados.</div></footer>
+
+<script>
+/* ======= AJUSTES (só se quiser mudar) ======= */
+var CONTATO_URL = "";   // ex.: "https://wa.me/55DDDNUMERO" ou "mailto:contato@seudominio.com". Vazio = o botão "Quero conhecer" fica escondido.
+var RDO_URL = "https://diariodeobras-sandy.vercel.app", ESCALA_URL = "https://escala-diaria-de-trabalho.vercel.app";
+/* =========================================== */
+var SB="https://mrarlmpqmepvijikamzk.supabase.co", KEY="eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Im1yYXJsbXBxbWVwdmlqaWthbXprIiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODQ2NzExNDgsImV4cCI6MjEwMDI0NzE0OH0.mxat602nOGn1QqoiHKJ6MIDrdvQmMr-cFWWZbW6XKRs";
+document.getElementById("ano").textContent=new Date().getFullYear();
+if(CONTATO_URL){var b=document.getElementById("b-contato");b.href=CONTATO_URL;b.style.display="";}
+(function(){
+  fetch(SB+"/rest/v1/config_plataforma?id=eq.1&select=nome_plataforma,logo_url,cor_primaria",{headers:{apikey:KEY,Authorization:"Bearer "+KEY}})
+  .then(function(r){return r.ok?r.json():[]}).then(function(a){
+    var c=a&&a[0]; if(!c) return;
+    var nome=String(c.nome_plataforma||"").trim();
+    if(nome){document.getElementById("nome").textContent=nome;document.getElementById("nome2").textContent=nome;document.title=nome+" — gestão de obras";}
+    if(/^#[0-9a-fA-F]{6}$/.test(c.cor_primaria||"")){
+      var h=c.cor_primaria,r=parseInt(h.substr(1,2),16),g=parseInt(h.substr(3,2),16),b=parseInt(h.substr(5,2),16);
+      var lum=(0.299*r+0.587*g+0.114*b)/255;
+      document.documentElement.style.setProperty("--pri",h);
+      document.documentElement.style.setProperty("--pri-txt",lum>.6?"#06121f":"#ffffff");
+    }
+    var base=SB+"/storage/v1/object/public/plataforma-logos/";
+    if(typeof c.logo_url==="string"&&c.logo_url.indexOf(base)===0){var im=document.getElementById("logo");im.onload=function(){im.style.display="block"};im.src=c.logo_url;}
+  }).catch(function(){});
+})();
+</script>
+</body>
+</html>
